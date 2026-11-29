@@ -28,6 +28,7 @@
   import { toast } from '../stores/toast.svelte';
   import { background } from '../stores/background.svelte';
   import { accountDisplayName } from '../ipc';
+  import { whatsNew } from '../stores/whatsnew.svelte';
 
   /** One popover width for the whole component — measured in CSS px. */
   const W = 268;
@@ -816,6 +817,38 @@
             >
               <path d="M9 6l6 6-6 6z" />
             </svg>
+          </button>
+
+          <button
+            role="menuitem"
+            tabindex="-1"
+            onclick={() =>
+              then(() => {
+                whatsNew.show();
+              })}
+            class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] text-nc-txt
+                   transition-colors duration-150 hover:bg-nc-panel-2 focus-visible:bg-nc-panel-2"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="shrink-0 text-nc-mut"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7" />
+              <path d="M3 4v5h5" />
+              <path d="M12 7.5V12l3 1.8" />
+            </svg>
+            <span class="min-w-0 flex-1 truncate">Update notes</span>
+            <span class="shrink-0 rounded bg-nc-panel-2 px-1.5 py-0.5 text-[10px] text-nc-mut-2"
+              >history</span
+            >
           </button>
 
           <button

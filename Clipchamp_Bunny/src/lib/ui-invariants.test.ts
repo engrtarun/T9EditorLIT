@@ -78,3 +78,21 @@ test('Alt+K is reachable from a focused page, not just the app shell', () => {
   const shim = read('../../src-tauri/src/browser_shim.js');
   assert.match(shim, /\['alt\+k', 'openPalette'/, 'the page shim must report Alt+K');
 });
+
+test('Alt+K is a global chord, not swallowed by an open overlay', () => {
+  // It used to sit AFTER `if (layout.profileOpen) return;` - so the moment the
+  // user opened the avatar menu to look for something, Alt+K silently died.
+  const app = read('../App.svelte');
+  const chord = app.indexOf('layout.commandPaletteOpen = !layout.commandPaletteOpen');
+  const guard = app.indexOf('if (layout.profileOpen) return;');
+  assert.ok(chord > 0, 'the Alt+K toggle must exist');
+  assert.ok(guard > 0, 'the profile guard must exist');
+  assert.ok(chord < guard, 'Alt+K must run before the profile/help overlay guards');
+});
+
+test('the profile menu has a visible door to the update notes', () => {
+  // The history archive is useless if nothing opens it.
+  const profile = read('./components/ProfileMenu.svelte');
+  assert.match(profile, /whatsNew\.show\(\)/, 'a menu item must open the sheet');
+  assert.match(profile, /Update notes/, 'and it must be labelled in plain words');
+});

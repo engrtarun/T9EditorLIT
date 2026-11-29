@@ -372,6 +372,26 @@
     // collapsed, Escape falls through to dialogs / stop-loading as usual.
     // Dialogs above also get their chance at Escape first.
 
+    // Command palette — Alt+K is a GLOBAL chord: Ctrl+K belongs to Firefox's
+    // search (the address bar) inside the browser, so the palette takes the
+    // other K chord. It must run BEFORE the overlay guards below: with the
+    // profile menu open (the exact moment a user goes looking for "Update
+    // notes") the old order returned early and Alt+K silently did nothing.
+    // A global chord wins over an overlay; the overlay closes and the palette
+    // opens in the same press.
+    if (
+      e.altKey &&
+      !e.ctrlKey &&
+      !e.shiftKey &&
+      (e.key.toLowerCase() === 'k' || e.code === 'KeyK')
+    ) {
+      e.preventDefault();
+      layout.profileOpen = false;
+      layout.helpOpen = false;
+      layout.commandPaletteOpen = !layout.commandPaletteOpen;
+      return;
+    }
+
     // The profile popover owns the keyboard while it is open — including its
     // own Escape. Nothing here may steal an Arrow key from it.
     if (layout.profileOpen) return;
@@ -388,10 +408,7 @@
     // The transcript import dialog owns the keyboard while it is open. It
     // handles its own Escape; nothing here may act on a key typed into it.
     if (layout.commandPaletteOpen) {
-      if (
-        e.key === 'Escape' ||
-        (e.altKey && !e.ctrlKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK'))
-      ) {
+      if (e.key === 'Escape') {
         layout.commandPaletteOpen = false;
         e.preventDefault();
       }
@@ -441,21 +458,6 @@
     // before the generic typing guard below. That module polices its own
     // typing rules (it stands down for editing chords).
     if (browserOpen && dispatchBrowserKey(e, browserDeps)) return;
-
-    // Command palette — Alt+K EVERYWHERE. Ctrl+K belongs to Firefox's search
-    // (the address bar) inside the browser, so the palette takes the other K
-    // chord and works on Home, Studio and Browser alike — one meaning on every
-    // screen, no conflict with the browser's own search key.
-    if (
-      e.altKey &&
-      !e.ctrlKey &&
-      !e.shiftKey &&
-      (e.key.toLowerCase() === 'k' || e.code === 'KeyK')
-    ) {
-      e.preventDefault();
-      layout.commandPaletteOpen = !layout.commandPaletteOpen;
-      return;
-    }
 
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
