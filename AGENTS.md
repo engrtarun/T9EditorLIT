@@ -662,3 +662,15 @@ set of notes bound to the exact staged `buildId` they were written from.
    by copying the previous release's text.
 5. Every agent owns the notes for the features it ships. A deploy with notes
    that describe another build is a defect, not a cosmetic issue.
+6. **Skill:** write notes with the `t9-release-notes` skill
+   (`Clipchamp_Bunny/.opencode/skill/t9-release-notes/SKILL.md`). It defines
+   the Hinglish style, the same-commit rule, and the "no fakeness" rule.
+7. **Guarantee:** the deploy gate (`sarkariKaam.ps1` → `Get-SarkariReleaseNotes`)
+   runs **before any file is copied**. A missing/stale/empty/invalid
+   `whatsnew.pending.json` **throws** and aborts the deploy — an update button
+   can never appear without its docs. Do not bypass; write the note. Emergency
+   deploys are not exempt.
+8. **UI:** `WhatsNewModal` labels the identity row `staged build` **only** when
+   a build is actually staged; otherwise `installed build`. Previous/history are
+   computed relative to the running build's position in the bundle
+   (newest-first), never the raw head of `older`.

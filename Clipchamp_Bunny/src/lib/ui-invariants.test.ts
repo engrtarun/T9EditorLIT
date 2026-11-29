@@ -113,7 +113,7 @@ test("What's New renders the running build, never the staged marker", () => {
 
 test("What's New history is capped at three and never repeats the current build", () => {
   const modal = read('./components/WhatsNewModal.svelte');
-  assert.match(modal, /older\.slice\(1, 4\)/, 'exactly three older releases');
+  assert.match(modal, /past\.slice\(1, 4\)/, 'exactly three older releases');
   assert.match(
     modal,
     /buildId\.toLowerCase\(\) !== runningId\.toLowerCase\(\)/,

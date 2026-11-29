@@ -67,6 +67,19 @@
   const older = $derived(
     WHATS_NEW_RELEASES.filter((r) => r.buildId.toLowerCase() !== runningId.toLowerCase())
   );
+  /** Position of the running build inside the bundle (newest-first). -1 if unbundled. */
+  const at = $derived(
+    WHATS_NEW_RELEASES.findIndex((r) => r.buildId.toLowerCase() === runningId.toLowerCase())
+  );
+  /**
+   * Releases strictly OLDER than the running build. `older` only excludes the
+   * current id - on an older running build its head was a NEWER release, and
+   * that newer note then posed as "Pichle update me kya aaya". The bundle is
+   * newest-first, so slicing past `at` is what "previous" actually means.
+   * Unbundled (stamped) builds have no position; they get the bundle head,
+   * which is the honest best guess we can make without a shared order.
+   */
+  const past = $derived(at >= 0 ? older.slice(at) : older);
   /**
    * The newest documented release, shown ONLY when this exact build has no
    * note. It is labelled with its own build id and lives in its own section -
@@ -76,9 +89,9 @@
    */
   const latest = $derived(hasCurrent ? null : (WHATS_NEW_RELEASES[0] ?? null));
   /** The update before this one; with no exact note, `latest` already is it. */
-  const previous = $derived(hasCurrent ? (older[0] ?? null) : null);
-  /** Exactly three older releases; the current build never repeats here. */
-  const history = $derived(older.slice(1, 4));
+  const previous = $derived(hasCurrent ? (past[0] ?? null) : null);
+  /** Exactly three releases older than `previous`; the current build never repeats. */
+  const history = $derived(past.slice(1, 4));
 
   /**
    * The marker has shipped `builtAt` in two shapes: ISO-8601 with a `Z` (CI)
@@ -277,7 +290,7 @@
           <dl
             class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11px] text-nc-mut"
           >
-            <dt>staged build</dt>
+            <dt>{staged ? 'staged build' : 'installed build'}</dt>
             <dd class="break-all text-nc-txt">{facts.buildId}</dd>
             <dt>running</dt>
             <dd class="break-all">{facts.runningBuildId || 'unknown'}</dd>
@@ -306,16 +319,24 @@
             </p>
           {:else if current}
             {#each current.items as item, i (i)}
-              <section class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
-                <h3 class="flex items-start gap-2 text-[14px] font-semibold text-nc-txt">
-                  <span class="mt-0.5 text-nc-brand">•</span>
+              <section
+                class="relative overflow-hidden rounded-xl border border-nc-line bg-nc-panel-2/60 p-4 pl-12"
+              >
+                <span
+                  class="absolute left-3 top-4 grid h-6 w-6 place-items-center rounded-full bg-nc-brand/15 text-[11px] font-bold text-nc-brand"
+                >
+                  {i + 1}
+                </span>
+                <h3 class="text-[14px] font-semibold leading-snug text-nc-txt">
                   {item.title}
                 </h3>
                 <p class="mt-1.5 text-[13px] leading-relaxed text-nc-txt/90">
                   {item.detail}
                 </p>
-                <p class="mt-2 text-[12px] leading-relaxed text-nc-mut">
-                  <span class="font-semibold text-nc-brand">Reason:</span>
+                <p
+                  class="mt-2 border-l-2 border-nc-brand/40 pl-2.5 text-[12px] leading-relaxed text-nc-mut"
+                >
+                  <span class="font-semibold text-nc-brand">Kyun:</span>
                   {item.reason}
                 </p>
               </section>

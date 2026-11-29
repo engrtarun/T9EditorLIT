@@ -271,6 +271,20 @@ function Apply-MemoryGovernor {
     }
 }
 
+# The app's InstalledBuild struct reads `version` from build.json. It was
+# hardcoded '0.1.0' while tauri.conf.json said 0.2.0, so the sheet showed a
+# version that never existed. Read the single source of truth instead.
+function Get-SarkariAppVersion {
+    $conf = Join-Path $WorkspaceRoot 'Clipchamp_Bunny/src-tauri/tauri.conf.json'
+    try {
+        if (Test-Path -LiteralPath $conf) {
+            $v = [string]((Get-Content -LiteralPath $conf -Raw -Encoding UTF8 | ConvertFrom-Json).version)
+            if ($v) { return $v }
+        }
+    } catch { }
+    return '0.0.0'
+}
+
 function Copy-ItemWithBackoff([string]$Source, [string]$Destination, [int]$MaxRetries = 8) {
     $attempt = 0
     while ($attempt -lt $MaxRetries) {
@@ -411,7 +425,7 @@ function Restore-SarkariPreviousBuild {
         foreach ($p in $prevMarker.PSObject.Properties) { $markerData[$p.Name] = $p.Value }
     } else {
         $markerData['schema'] = 1
-        $markerData['version'] = '0.1.0'
+        $markerData['version'] = Get-SarkariAppVersion
         $markerData['builtAt'] = (Get-Item -LiteralPath $prevExe).LastWriteTimeUtc.ToString('o')
         $markerData['installedAt'] = (Get-Date).ToUniversalTime().ToString('o')
     }
@@ -434,8 +448,53 @@ function Restore-SarkariPreviousBuild {
     }
 }
 
+# ---- release notes preflight ---------------------------------------------
+# THE GUARANTEE: the Update button must never appear without its docs.
+# `whatsnew.pending.json` is written in the same commit as the change. The
+# build id is that commit's sha, so the source file cannot contain it; this
+# helper validates the notes BEFORE any file is copied, and the install
+# stamps the id it actually installed onto them. A missing, stale or empty
+# notes file throws here - a deploy can fail, an update can never ship
+# undocumented. (Docs are Hinglish: see the t9-release-notes skill.)
+function Get-SarkariReleaseNotes([object]$BuildOutput) {
+    $notesRel = 'Clipchamp_Bunny/whatsnew.pending.json'
+    $notesFile = Join-Path $WorkspaceRoot ($notesRel -replace '/', [IO.Path]::DirectorySeparatorChar)
+    if (-not (Test-Path -LiteralPath $notesFile)) {
+        throw "whatsnew.pending.json missing - release notes are mandatory for every build. Author them (Hinglish, skill: t9-release-notes) in the SAME commit as the change, then re-deploy."
+    }
+    $notesCommit = [string]((& git -C $WorkspaceRoot log -1 --format=%H -- $notesRel 2>$null) | Select-Object -First 1)
+    $notesCommit = $notesCommit.Trim()
+    if (-not $notesCommit -or $notesCommit -ne [string]$BuildOutput.Manifest.gitCommit) {
+        throw "stale notes NOT stamped: whatsnew.pending.json was not changed by commit $($BuildOutput.Manifest.gitCommit). Update notes in the SAME commit as the change (skill: t9-release-notes) - an update button must never ship without its docs."
+    }
+    try {
+        $pending = Get-Content -LiteralPath $notesFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        throw "whatsnew.pending.json is not valid JSON - notes NOT stamped: $($_.Exception.Message)"
+    }
+    $noteItems = @($pending.items | Where-Object { $_.title -and $_.detail } | ForEach-Object {
+        [ordered]@{
+            title  = [string]$_.title
+            detail = [string]$_.detail
+            reason = [string]$_.reason
+        }
+    })
+    if ($noteItems.Count -eq 0) {
+        throw 'whatsnew.pending.json has no usable item - notes NOT stamped'
+    }
+    if (-not [string]$pending.headline) {
+        throw 'whatsnew.pending.json has no headline - notes NOT stamped'
+    }
+    return [pscustomobject]@{
+        Headline = [string]$pending.headline
+        Items    = $noteItems
+    }
+}
+
 function Invoke-SarkariInstall([object]$BuildOutput) {
     Write-Host "==> [Kaam Stage 4/6] Installing Executable with Canary Rollback Safety" -ForegroundColor Cyan
+    # Before ANY copy: a notes failure must abort with nothing half-installed.
+    $releaseNotes = Get-SarkariReleaseNotes -BuildOutput $BuildOutput
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
     # Get-RunningAppProcesses return @(...) karta hai, aur PowerShell pipeline
@@ -577,7 +636,7 @@ function Invoke-SarkariInstall([object]$BuildOutput) {
         schema         = 1
         # The app's InstalledBuild struct reads `version`; without it the marker
         # fails to parse and the Update button never appears.
-        version        = '0.1.0'
+        version        = (Get-SarkariAppVersion)
         buildId        = $BuildOutput.Manifest.buildId
         builtAt        = $BuildOutput.Manifest.builtAt
         appSha256      = $BuildOutput.BuiltSha
@@ -594,43 +653,13 @@ function Invoke-SarkariInstall([object]$BuildOutput) {
         ciRunUrl       = $BuildOutput.Manifest.ciRunUrl
         host           = $env:COMPUTERNAME
     }
-    # ---- release notes for THIS build --------------------------------
-    # `whatsnew.pending.json` is written in the same commit as the change.
-    # The build id is that commit's sha, so the source file cannot contain it;
-    # the deploy stamps the id it actually installed onto the notes, and the
-    # app reads them back from the marker. The staleness check is the point:
-    # a pending file this commit did NOT touch describes an older change and
-    # must never be presented as this build's notes.
-    $notesRel = 'Clipchamp_Bunny/whatsnew.pending.json'
-    $notesFile = Join-Path $WorkspaceRoot ($notesRel -replace '/', [IO.Path]::DirectorySeparatorChar)
-    if (Test-Path -LiteralPath $notesFile) {
-        $notesCommit = [string]((& git -C $WorkspaceRoot log -1 --format=%H -- $notesRel 2>$null) | Select-Object -First 1)
-        $notesCommit = $notesCommit.Trim()
-        if ($notesCommit -and $notesCommit -eq [string]$BuildOutput.Manifest.gitCommit) {
-            try {
-                $pending = Get-Content -LiteralPath $notesFile -Raw -Encoding UTF8 | ConvertFrom-Json
-                $noteItems = @($pending.items | Where-Object { $_.title -and $_.detail } | ForEach-Object {
-                    [ordered]@{
-                        title  = [string]$_.title
-                        detail = [string]$_.detail
-                        reason = [string]$_.reason
-                    }
-                })
-                if ($noteItems.Count -eq 0) {
-                    Write-Host '    [!] whatsnew.pending.json has no usable item - notes NOT stamped' -ForegroundColor Yellow
-                } else {
-                    $markerData['notesBuildId'] = $BuildOutput.Manifest.buildId
-                    $markerData['notesHeadline'] = [string]$pending.headline
-                    $markerData['notes'] = $noteItems
-                    Write-Host "    [ok] release notes stamped for $($BuildOutput.Manifest.buildId) ($($noteItems.Count) item(s))" -ForegroundColor Green
-                }
-            } catch {
-                Write-Host "    [!] whatsnew.pending.json is not valid JSON - notes NOT stamped: $($_.Exception.Message)" -ForegroundColor Yellow
-            }
-        } else {
-            Write-Host '    [!] whatsnew.pending.json was not changed by this commit - stale notes NOT stamped' -ForegroundColor Yellow
-        }
-    }
+    # ---- release notes for THIS build ------------------------------------
+    # Already validated by Get-SarkariReleaseNotes before anything was
+    # copied; here we only bind them to the id this install actually has.
+    $markerData['notesBuildId'] = $BuildOutput.Manifest.buildId
+    $markerData['notesHeadline'] = $releaseNotes.Headline
+    $markerData['notes'] = $releaseNotes.Items
+    Write-Host "    [ok] release notes stamped for $($BuildOutput.Manifest.buildId) ($($releaseNotes.Items.Count) item(s))" -ForegroundColor Green
 
     $markerJson = $markerData | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($MarkerFile, $markerJson, (New-Object System.Text.UTF8Encoding($false)))

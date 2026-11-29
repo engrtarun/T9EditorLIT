@@ -1,35 +1,30 @@
 {
-  "headline": "4 keyboard bugs + update notes jo har build ke saath aate hain",
+  "headline": "Update notes ab guarantee ke saath — aur naya UI",
   "items": [
     {
-      "title": "Update notes ab install ke saath bind hote hain",
-      "detail": "Notes is file me change ke saath likhe jate hain. Deploy install karte waqt unhe asli build id ke saath build.json me stamp karta hai, aur app wahi notes marker se padhti hai. Agar ye file us commit me change nahi hui jisse build bana, deploy notes stamp hi nahi karta - purane notes naye build ke naam par nahi jate.",
-      "reason": "Build id commit ka sha hota hai, aur commit apna hi sha andar nahi rakh sakta. Isliye bundle me likhi list kabhi apne build se match nahi kar sakti thi - docs isi wajah se 'update nahi hote' the."
+      "title": "Har update ke saath docs ka guarantee",
+      "detail": "Deploy ab notes ke bina fail hota hai. whatsnew.pending.json agar us commit me change nahi hua jisse build bana, ya invalid/empty hua, to deploy install se pehle hi abort hota hai — update button bina docs ke kabhi nahi aata. Emergency deploy me bhi notes mandatory hain.",
+      "reason": "Pehle notes nahi milne par deploy warning print karke marker likh leta tha, isliye update button dikh jata tha par docs gayab rehte the. Ab notes preflight gate hai, install se pehle."
     },
     {
-      "title": "What's New sheet keyboard se chalti hai",
-      "detail": "Khulte hi focus sheet par jata hai, Tab sheet ke andar hi ghumta hai, Escape band karta hai, backdrop click band karta hai, aur header me X button hai. Pehle focus usi button par rehta tha jisne sheet kholi thi, Tab peeche top bar me chala jata tha, aur Escape app tak leak ho kar fullscreen toolbar collapse kar deta tha.",
-      "reason": "Sheet aria-modal=true bol rahi thi par keyboard ka control hi nahi leti thi - screen reader aur keyboard user ke liye wo modal thi hi nahi."
+      "title": "Release notes skill — agents Hinglish me likhte hain",
+      "detail": "Repo me t9-release-notes skill add hui. Koi bhi agent update ship kare to yeh skill use karke whatsnew.pending.json me Hinglish notes likhta hai — title/detail/reason rules, no fakeness (sirf diff me jo aaya usi ka claim). AGENTS.md §15 is skill ko point karta hai.",
+      "reason": "Notes Hinglish me likhne ka ek consistent style nahi tha — kabhi English, kabhi mixed, kabhi lamba. Skill se har agent same format me likhega, isliye padhte hue boring nahi hoga."
     },
     {
-      "title": "Sheet ab sab overlays ke upar hai",
-      "detail": "z-index 120 se 460 hua. Command palette, profile menu, settings aur shortcut sheet sab iske neeche hain. Alt+K ab sheet ko band karke palette kholta hai, do dialogs ek saath stack nahi hote.",
-      "reason": "Palette (420) aur profile menu (420) sheet (120) ke upar aa rahe the - sheet khuli dikhti thi par uske buttons dabaye hi nahi ja sakte the."
+      "title": "What's New sheet ka naya look",
+      "detail": "Header me verified pill aur build chips, item cards me number badge, reason ek 'Kyun:' left-border note ke roop me, aur identity row ab 'staged build' sirf tab jab genuinely staged ho. Pehle har install par 'staged build' label dikhta tha.",
+      "reason": "Docs ka UI purana aur flat tha; user ne khud bola ki docs UI aacha nahi hai. Chips + numbered cards se scan karna fast ho gaya."
     },
     {
-      "title": "Address bar me Escape kaam karta hai",
-      "detail": "Pehla Escape draft hata kar asli URL wapas laata hai, dusra bar se focus hata deta hai - Firefox jaisa. Engine picker khula ho to pehla Escape use band karta hai. Pehle Escape par kuch nahi hota tha aur adhoora galat URL input me chipka rehta tha.",
-      "reason": "Escape cancel karne ke liye hota hai; yahan wo key bilkul dead thi, isliye galat draft navigate karne se pehle hadtak pahunch jata tha."
+      "title": "Pichla update aur history ab sahi build ke relative hain",
+      "detail": "Pehle 'Pichle update me kya aaya' section older running build par naya release dikhata tha. Ab release list newest-first hai aur 'previous' sirf running build se strictly purane release ko dikhata hai. History bhi wahi se teen tak hoti hai.",
+      "reason": "Bundle newest-first order ko ignore karke older[0] lena bug tha — user older build chalata to uske 'pichle update' me future release aa jata tha."
     },
     {
-      "title": "Tab switch par address bar naya URL dikhata hai",
-      "detail": "Caret address bar me ho aur Ctrl+Tab se tab badle, to bar naye tab ka URL dikhata hai (focus bar me hi rehta hai). Pehle purane tab ka URL chipka rehta tha aur Enter naye tab ko purane page par le jata tha.",
-      "reason": "Draft ko 'focused hai to mat chhedo' rule se bachaya ja raha tha, par tab badalne par wo draft kisi aur tab ka ho chuka hota tha - navigation galat tab par jati thi."
-    },
-    {
-      "title": "Sheet ke title se Shift+Tab bhi andar hi rehta hai",
-      "detail": "Focus shuru me sheet par hota hai (title), aur wahan se Shift+Tab seedha aakhri control par jata hai - peeche top bar me nahi. Pehle wo ek edge case reh gaya tha: panel se ulta Tab dialog se bahar nikal jata tha.",
-      "reason": "Modal ka matlab hai keyboard kahin na jaaye; pehla hi Shift+Tab bahar jana wahi purana bug tha, bas ulti direction me."
+      "title": "Version ab asli tauri.conf.json se aata hai",
+      "detail": "build.json me version '0.1.0' hardcoded tha jabki tauri.conf.json '0.2.0' bola. Ab deploy sarkariKaam.ps1 version tauri.conf.json se padhta hai, isliye sheet pe sahi version dikhta hai.",
+      "reason": "Hardcoded value config se drift kar gaya tha; user sheet par v0.1.0 dekh raha tha jo kabhi ship hi nahi hua."
     }
   ]
 }
