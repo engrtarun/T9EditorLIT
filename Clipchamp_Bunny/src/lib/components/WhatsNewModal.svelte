@@ -26,9 +26,30 @@
   let loading = $state(false);
   let loadError = $state('');
 
-  // `null` while the marker is being read (or when it could not be read), so
-  // the sheet never paints a release block it has not verified for THIS open.
-  const release = $derived(facts ? whatsNewFor(facts.buildId) : null);
+  // Notes describe the build the user is RUNNING, not the marker's staged id:
+  // with an update staged, the marker names the new binary while the old one
+  // is still on screen, and showing the new build's notes would describe code
+  // the user is not using.
+  const runningId = $derived(facts ? facts.runningBuildId || facts.buildId : '');
+  const verified = $derived(
+    !!runningId &&
+      WHATS_NEW_RELEASES.some((r) => r.buildId.toLowerCase() === runningId.toLowerCase())
+  );
+  // `null` (not the UNVERIFIED placeholder) for an unknown build: the
+  // placeholder is content, and rendering it as this build's notes made the
+  // "no verified notes" state unreachable.
+  const release = $derived(verified ? whatsNewFor(runningId) : null);
+  /** A newer binary is on disk but the running one is still this build. */
+  const staged = $derived(
+    !!facts && !!facts.runningBuildId && facts.buildId !== facts.runningBuildId
+  );
+  const older = $derived(
+    WHATS_NEW_RELEASES.filter((r) => r.buildId.toLowerCase() !== runningId.toLowerCase())
+  );
+  /** The update the user actually installed before this one. */
+  const previous = $derived(older[0] ?? null);
+  /** Exactly three older releases; the current build never repeats here. */
+  const history = $derived(older.slice(1, 4));
 
   /**
    * The marker has shipped `builtAt` in two shapes: ISO-8601 with a `Z` (CI)
@@ -120,7 +141,7 @@
               What's New
             </h1>
             <p class="text-[12px] text-nc-mut">
-              Sirf is exact build ke verified notes - niche build identity hai
+              Jo build abhi chal raha hai uske verified notes — identity neeche hai
             </p>
           </div>
         </div>
@@ -151,6 +172,16 @@
             <dt>built</dt>
             <dd title={facts.builtAt}>{builtLabel(facts.builtAt)} · v{facts.version}</dd>
           </dl>
+          {#if staged}
+            <p
+              class="mt-3 rounded-lg border border-nc-brand/30 bg-nc-brand/10 px-3 py-2 text-[12px] leading-relaxed text-nc-txt"
+            >
+              Naya build <span class="font-mono">{facts.buildId}</span> staged hai — “Update Now”
+              dabao. Neeche ke notes abhi chal rahe build (<span class="font-mono"
+                >{facts.runningBuildId}</span
+              >) ke hain, taaki jo screen par hai wahi describe ho.
+            </p>
+          {/if}
         {/if}
       </header>
 
@@ -186,6 +217,30 @@
         </div>
 
         <!--
+          The update the user installed before this one, labelled as such.
+          This is what "current version me pichla update" means: it is never
+          merged into the current build's block, so §15 still holds.
+        -->
+        {#if previous && !loading}
+          <section class="mt-5 rounded-xl border border-nc-line bg-nc-panel-2/40 p-4">
+            <div class="text-[10px] font-semibold uppercase tracking-widest text-nc-mut-2">
+              Pichle update me kya aaya
+            </div>
+            <h3 class="mt-1 text-[14px] font-semibold text-nc-txt">{previous.headline}</h3>
+            <div class="font-mono text-[10px] text-nc-mut-2">{previous.buildId}</div>
+            <ul class="mt-2 space-y-1.5">
+              {#each previous.items as item, i (i)}
+                <li class="text-[12px] leading-relaxed text-nc-mut">
+                  <span class="text-nc-brand">•</span>
+                  <span class="font-medium text-nc-txt">{item.title}</span>
+                  — {item.detail}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        <!--
           The archive: past releases, clearly labelled as HISTORY. It sits
           under the current-build block and never feeds `whatsNewFor`, so the
           "no stale notes" rule (AGENTS §15) still holds - an old note can be
@@ -193,13 +248,13 @@
         -->
         <details class="mt-5 rounded-xl border border-nc-line bg-nc-panel-2/40 p-3">
           <summary class="cursor-pointer text-[12px] font-semibold text-nc-mut">
-            Purane update notes (history) — {WHATS_NEW_RELEASES.length} builds
+            Purane update notes (history) — last {history.length} builds
           </summary>
           <p class="mt-2 text-[11px] leading-relaxed text-nc-mut-2">
             Ye purane builds ke notes hain — sirf history ke liye. Ye is build ke liye "verified"
             nahi hain, isliye upar wale section me inhe kabhi mix nahi kiya jata.
           </p>
-          {#each WHATS_NEW_RELEASES as r (r.buildId)}
+          {#each history as r (r.buildId)}
             <section class="mt-3 border-t border-nc-line/50 pt-2">
               <div class="font-mono text-[10px] text-nc-mut-2">{r.buildId}</div>
               <h4 class="text-[12px] font-semibold text-nc-txt">{r.headline}</h4>
@@ -223,16 +278,18 @@
           onclick={() => whatsNew.hide()}
           class="rounded-md border border-nc-line bg-nc-panel px-4 py-2 text-[13px] font-medium text-nc-mut transition-colors hover:border-nc-brand/40 hover:text-nc-txt"
         >
-          Skip
+          {staged ? 'Skip' : 'Close'}
         </button>
-        <button
-          type="button"
-          onclick={() => whatsNew.updateNow()}
-          disabled={whatsNew.applying}
-          class="rounded-md bg-nc-brand px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {whatsNew.applying ? 'Restarting...' : 'Update Now'}
-        </button>
+        {#if staged}
+          <button
+            type="button"
+            onclick={() => whatsNew.updateNow()}
+            disabled={whatsNew.applying}
+            class="rounded-md bg-nc-brand px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {whatsNew.applying ? 'Restarting...' : 'Update Now'}
+          </button>
+        {/if}
       </footer>
     </div>
   </div>

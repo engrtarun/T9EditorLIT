@@ -26,6 +26,108 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    buildId: 'ci-a6a8613',
+    headline: 'Alt+K har overlay ke upar + update notes ka darwaza',
+    items: [
+      {
+        title: 'Alt+K ab profile menu khula hone par bhi chalta hai',
+        detail:
+          'Chord overlay guards ke baad tha, isliye avatar menu ya shortcut sheet khula ho to handler wahin return kar jata tha. Ab Alt+K sab guards se pehle chalta hai: khula menu band hota hai aur palette usi press me khulti hai.',
+        reason:
+          'User notes dhoondhne ke liye menu kholta tha aur wahin Alt+K dabata tha - exactly usi state me chord mar raha tha. Global chord ko overlay ke neeche dabna nahi chahiye.'
+      },
+      {
+        title: 'Profile menu se "Update notes" khulta hai',
+        detail:
+          "Avatar menu me naya row hai (history badge ke saath) jo What's New sheet kholta hai. Sheet me is build ke notes, pichle update ke notes aur purane builds ki history hai.",
+        reason:
+          'History archive code me thi par use kholne ka koi button nahi tha - aisa feature user ke liye exist hi nahi karta.'
+      }
+    ]
+  },
+  {
+    buildId: 'ci-48014b1',
+    headline: 'Page ke andar Alt+K, Ctrl+W ka focus, F11 race',
+    items: [
+      {
+        title: 'Alt+K ab page ke andar bhi kaam karta hai',
+        detail:
+          'Focused page ek alag native webview hai, isliye uske keys sirf browser_shim.js ki table se aate hain. Us table me alt+k row add hui aur browser map me openPalette binding - ab page, address bar, Home aur Studio sab jagah same chord hai.',
+        reason:
+          'Shim table me row hi nahi thi, isliye page par focus hone par Alt+K app tak pahunchta hi nahi tha.'
+      },
+      {
+        title: 'Ctrl+W sirf ek baar nahi - har baar',
+        detail:
+          'Tab band hone par OS focus destroyed child HWND par baitha rehta tha. Ab closeTab aur har tab-switch ke baad browser_focus_shell chalta hai, to agla chord shell sunta hai. window.focus() native child par no-op tha, isliye purana fix kaam nahi kiya.',
+        reason:
+          'Pehla close chalta tha, uske baad har key dead child window par jaati thi - Windows ka default beep sunai deta tha.'
+      },
+      {
+        title: 'F11 double-toggle race band',
+        detail:
+          'Ek hi press do doors se report ho sakta hai (page shim + shell handler). Dono purana isFullscreen() padh kar toggle karte the, isliye window ya to stuck ho jati thi ya press no-op lagta tha. Ab transition serialized hai.',
+        reason:
+          'Do awaited toggles ek hi state padh rahe the - classic race jisme fullscreen on/off ek saath chalti thi.'
+      },
+      {
+        title: "What's New me purane builds ki history",
+        detail:
+          'Sheet ke neeche history section hai jisme purane builds ke notes labelled history me dikhte hain. Ye section whatsNewFor me kabhi feed nahi hota, isliye purana note current build ka note ban kar nahi dikh sakta.',
+        reason:
+          'Log purane update notes dobara padhna chahte the, par unhe current build ke notes ke saath mix karna AGENTS 15 ka rule todta hai.'
+      }
+    ]
+  },
+  {
+    buildId: 'ci-0fb971a',
+    headline: 'Chhe UI bugs: address bar, shortcuts, toast, palette, RAM chip',
+    items: [
+      {
+        title: 'Naya tab: about:blank nahi, asli placeholder',
+        detail:
+          'Blank tab ka URL seedha placeholder me ja raha tha. Ab blank tab par "Search ya address likho..." dikhta hai.',
+        reason:
+          'Address bar me about:blank dikhna browser ki galti jaisa lagta tha, URL likhne ki jagah ka pata hi nahi chalta tha.'
+      },
+      {
+        title: 'Shortcut sheet: Alt+K palette, Ctrl+K address bar',
+        detail:
+          'Sheet Ctrl+K ko palette batati thi jabki browser me wo address bar focus karta hai. Ab sheet Alt+K palette aur Ctrl+K search/address bar sikhata hai; purane comments bhi saath theek hue.',
+        reason:
+          'Sheet ek aisi key sikha rahi thi jo dusra kaam karti thi - user ko lagna tha shortcut toota hua hai.'
+      },
+      {
+        title: 'Toast par mouse rukao to gayab nahi hota',
+        detail:
+          'Toast container pointer-events-none tha aur pill ne auto par opt-in nahi kiya tha, isliye hover kabhi fire nahi hota tha. Ab pill hover par drain freeze karti hai; lamba text max-width + wrap se screen ke andar rehta hai.',
+        reason:
+          'Lamba error padhne ke liye mouse le jao to toast gayab - hover-hold code tha hi nahi, sirf comment tha.'
+      },
+      {
+        title: 'Palette ka Downloads command browser kholta hai',
+        detail:
+          'Command sirf downloads.open = true karta tha, par DownloadsPanel sirf BrowserView ke andar mount hota hai. Ab pehle browser khulta hai, phir panel - per-download rows bhi same.',
+        reason:
+          'Browser ke bahar se command chalane par kuch bhi nahi hota tha, kyunki panel mount hi nahi hota tha.'
+      },
+      {
+        title: 'Palette ka focus trap asli hua',
+        detail:
+          'Tab ab dialog ke andar cycle karta hai (focus-trap.ts, 6 tests), backdrop par wheel page scroll nahi karta, Escape kahin se band karta hai aur focus wapas trigger par jata hai.',
+        reason:
+          'Header "real focus trap" likha tha par code me Tab background cards par chala jata tha - keyboard user ke liye modal khula hone ka matlab hi nahi tha.'
+      },
+      {
+        title: 'Preview ka RAM chip jhooth nahi bolta',
+        detail:
+          'Browser preview system RAM padh nahi sakta, isliye chip ab JS heap aur uska apna limit dikhata hai aur "JS" label karta hai. Desktop app me pehle jaisa asli RAM hi rehta hai.',
+        reason:
+          '27 MB / 8 GB jaise numbers system RAM nahi the - wo JS heap tha, aur galat label se app ka memory profile galat padha ja raha tha.'
+      }
+    ]
+  },
+  {
     buildId: 'ci-2f9a062',
     headline: "What's New overlap fix + build identity",
     items: [

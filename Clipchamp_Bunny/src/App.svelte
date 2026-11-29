@@ -273,12 +273,33 @@
     // back once at the root. A list that vanished on restart was the whole
     // complaint behind "30 files, kisi ka pata nahi chala".
     void batch.hydrate();
-    // If a newer build is staged, show What's New on open.
+    // What's New is bound to the build the user is RUNNING. It used to open
+    // only when an update was staged, so a normal install (the common path:
+    // app closed, deploy installs, user opens it) never showed the notes at
+    // all - "update aane par docs update nahi hota". Now it opens once per
+    // running build, and never while a newer binary is merely staged: the
+    // sheet describes the running one, so it would describe the wrong code.
     void (async () => {
       try {
         const { installedBuild } = await import('./lib/ipc');
         const b = await installedBuild();
-        if (b && b.updateReady) whatsNew.show();
+        const running = b?.runningBuildId || b?.buildId;
+        if (!b || !running) return;
+        if (b.buildId && b.runningBuildId && b.buildId !== b.runningBuildId) return;
+        const KEY = 't9.whatsnew.seen';
+        let seen = '';
+        try {
+          seen = localStorage.getItem(KEY) ?? '';
+        } catch {
+          /* blocked storage: show it, just remember nothing */
+        }
+        if (seen === running) return;
+        whatsNew.show();
+        try {
+          localStorage.setItem(KEY, running);
+        } catch {
+          /* same */
+        }
       } catch {
         /* dev build / no marker */
       }

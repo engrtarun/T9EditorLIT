@@ -96,3 +96,42 @@ test('the profile menu has a visible door to the update notes', () => {
   assert.match(profile, /whatsNew\.show\(\)/, 'a menu item must open the sheet');
   assert.match(profile, /Update notes/, 'and it must be labelled in plain words');
 });
+
+test("What's New renders the running build, never the staged marker", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  assert.match(
+    modal,
+    /facts\.runningBuildId \|\| facts\.buildId/,
+    'lookup follows the running binary'
+  );
+  assert.match(
+    modal,
+    /const release = \$derived\(verified \? whatsNewFor\(runningId\) : null\)/,
+    'an unknown build must be null, not the placeholder rendered as notes'
+  );
+});
+
+test("What's New history is capped at three and never repeats the current build", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  assert.match(modal, /older\.slice\(1, 4\)/, 'exactly three older releases');
+  assert.match(
+    modal,
+    /buildId\.toLowerCase\(\) !== runningId\.toLowerCase\(\)/,
+    'the current build must be filtered out of history'
+  );
+});
+
+test("What's New auto-opens once per running build, not only when staged", () => {
+  const app = read('../App.svelte');
+  assert.match(app, /t9\.whatsnew\.seen/, 'a build is shown once');
+  assert.match(app, /runningBuildId \|\| b\?\.buildId/, 'keyed by the running build');
+});
+
+test("What's New shows Update Now only when a build is actually staged", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  assert.match(
+    modal,
+    /\{#if staged\}[\s\S]{0,500}whatsNew\.updateNow\(\)/,
+    'no staged binary, no update button'
+  );
+});
