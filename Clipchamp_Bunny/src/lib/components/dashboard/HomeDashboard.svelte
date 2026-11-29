@@ -962,11 +962,37 @@
                       bind:value={query}
                       placeholder={i18n.t('dash.searchPlaceholder')}
                       aria-label={i18n.t('dash.searchPlaceholder')}
-                      class="w-full rounded-full border border-white/12 bg-white/[0.04] py-0.5 pr-2.5 pl-7
+                      class="w-full rounded-full border border-white/12 bg-white/[0.04] py-0.5 pr-7 pl-7
                              text-[12px] text-nc-txt placeholder:text-nc-mut-2
                              transition-colors duration-150
-                             focus:border-white/25 focus:bg-white/[0.07] focus:outline-none"
+                             focus:border-white/25 focus:bg-white/[0.07] focus:outline-none
+                             [&::-webkit-search-cancel-button]:appearance-none"
                     />
+                    <!--
+                      One-click clear. `type="search"` draws a native ✕ only
+                      on some engines and it vanished the moment the field
+                      was styled - so the field had no way out but backspace.
+                    -->
+                    {#if query}
+                      <button
+                        type="button"
+                        onclick={() => (query = '')}
+                        aria-label="Clear search"
+                        class="absolute right-1.5 grid h-4 w-4 place-items-center rounded-full
+                               text-nc-mut-2 transition-colors hover:bg-white/10 hover:text-nc-txt"
+                      >
+                        <svg
+                          width="9"
+                          height="9"
+                          viewBox="0 0 12 12"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
+                          <path d="M2 2l8 8M10 2l-8 8" />
+                        </svg>
+                      </button>
+                    {/if}
                   </label>
                 </div>
 

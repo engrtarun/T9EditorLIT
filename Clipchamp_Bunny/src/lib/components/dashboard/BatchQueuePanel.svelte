@@ -39,6 +39,19 @@
   };
 </script>
 
+<!-- Escape closes the queue. The handler is unconditional because
+     `<svelte:window>` may not sit inside an `{#if}`; the guard inside is what
+     makes it a no-op when the panel is closed. -->
+<svelte:window
+  onkeydown={(e) => {
+    if (batch.open && e.key === 'Escape') {
+      batch.open = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }}
+/>
+
 {#if batch.open && batch.items.length}
   <div
     class="fixed right-4 bottom-[52px] z-40 w-[380px] max-w-[calc(100vw-2rem)] rounded-xl border

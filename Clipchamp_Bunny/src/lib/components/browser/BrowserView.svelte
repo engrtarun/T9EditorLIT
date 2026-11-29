@@ -303,6 +303,10 @@
       // page rect: without this the native webview painted over it and only
       // the modal's top edge showed behind the page.
       whatsNew.open ||
+      // Alt+K. The palette is app-level too, and it was the one overlay
+      // missing from this list: with a page up, the native webview painted
+      // straight over the palette, so Alt+K looked like a dead shortcut.
+      layout.commandPaletteOpen ||
       !!menu.current;
     if (!isTauri()) return;
     const visible = !open;

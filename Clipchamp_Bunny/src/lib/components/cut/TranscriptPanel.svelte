@@ -1350,7 +1350,18 @@
           </div>
         {/if}
       {:else}
-        <p class="p-6 text-center text-xs text-nc-mut">Is filter me koi line nahi hai.</p>
+        <div class="p-6 text-center">
+          <p class="text-xs text-nc-mut">Is filter me koi line nahi hai.</p>
+          {#if filter !== 'all'}
+            <button
+              onclick={() => (filter = 'all')}
+              class="mt-2 rounded border border-nc-line px-2.5 py-1 text-[11px] text-nc-mut
+                     transition-colors hover:border-nc-brand/50 hover:text-nc-txt"
+            >
+              Sab dikhao (filter hatao)
+            </button>
+          {/if}
+        </div>
       {/if}
     {/if}
   </div>

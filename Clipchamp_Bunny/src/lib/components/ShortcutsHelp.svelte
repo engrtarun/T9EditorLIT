@@ -44,6 +44,10 @@
     role="dialog"
     aria-modal="true"
     aria-label="Keyboard shortcuts"
+    onclick={(e) => {
+      // Backdrop click closes, matching every other dialog in the app.
+      if (e.target === e.currentTarget) layout.helpOpen = false;
+    }}
   >
     <div
       class="max-h-full w-full max-w-4xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl"

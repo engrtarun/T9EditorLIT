@@ -13,6 +13,7 @@
   import ExportMode from './lib/components/modes/ExportMode.svelte';
   import HomeDashboard from './lib/components/dashboard/HomeDashboard.svelte';
   import UsageDialog from './lib/components/dashboard/UsageDialog.svelte';
+  import { usageStore } from './lib/usage-store.svelte';
   import BatchQueuePanel from './lib/components/dashboard/BatchQueuePanel.svelte';
   import BrowserView from './lib/components/browser/BrowserView.svelte';
   import BackgroundVideo from './lib/components/BackgroundVideo.svelte';
@@ -409,6 +410,10 @@
       e.preventDefault();
       layout.profileOpen = false;
       layout.helpOpen = false;
+      // Settings is a dialog too - the same press closes it rather than
+      // stacking the palette (z-420) on top of the settings scrim (z-410)
+      // and making the user press Esc twice.
+      layout.settingsOpen = false;
       // The update sheet is an overlay too: the same press that opens the
       // palette closes it, instead of leaving two dialogs stacked.
       whatsNew.hide();
@@ -423,6 +428,17 @@
     if (whatsNew.open) {
       if (e.key === 'Escape') {
         whatsNew.hide();
+        e.preventDefault();
+      }
+      return;
+    }
+
+    // The usage/quota dialog is modal too. Without this guard Escape fell
+    // through to the editor's key map and ran `deselectAll()` *behind* the
+    // dialog, while S/X/V/Space kept editing the project on screen.
+    if (usageStore.open) {
+      if (e.key === 'Escape') {
+        usageStore.closeDialog();
         e.preventDefault();
       }
       return;

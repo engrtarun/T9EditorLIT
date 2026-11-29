@@ -232,7 +232,7 @@
         aria-label="Close tab"
         class={titled
           ? 'relative ml-1 grid h-4 w-4 shrink-0 place-items-center rounded-full text-nc-mut hover:bg-nc-line hover:text-nc-txt'
-          : 'absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-nc-line bg-nc-panel text-nc-txt transition-opacity duration-150 opacity-0 group-hover:opacity-100'}
+          : 'absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-nc-line bg-nc-panel text-nc-txt transition-opacity duration-150 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}
       >
         <svg
           width="7"

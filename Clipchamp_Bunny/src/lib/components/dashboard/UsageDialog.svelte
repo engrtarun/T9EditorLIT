@@ -132,6 +132,16 @@
     return usageStore.attach();
   });
 
+  /**
+   * The sheet announces `aria-modal="true"`, so it has to take the keyboard.
+   * Without this focus stayed on whatever opened it, Tab walked out into the
+   * editor behind the scrim, and Escape (handled on the scrim) never fired.
+   */
+  let scrim = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (usageStore.open && scrim) scrim.focus();
+  });
+
   /* Groq's free-plan numbers, quoted from console.groq.com/docs/rate-limits. */
   const GROQ_PLAN = [
     { model: 'openai/gpt-oss-120b', rpm: '30', rpd: '1,000', tpm: '8,000' },
@@ -142,7 +152,9 @@
 <!-- ── the details panel ───────────────────────────────────────────────── -->
 {#if open}
   <div
-    class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6 backdrop-blur-sm"
+    bind:this={scrim}
+    tabindex="-1"
+    class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6 backdrop-blur-sm outline-none"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget) usageStore.closeDialog();

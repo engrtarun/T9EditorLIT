@@ -191,7 +191,7 @@
       <div class="mt-0.5 truncate text-[11px] text-nc-mut-2">
         Edited {ago(p.lastOpened)}
         {#if card.missing}
-          <span class="text-nc-mut-2/70"> · </span>File missing
+          <span class="text-nc-mut-2/70"> · </span><span class="text-nc-red/70">File missing</span>
         {:else if card.sizeBytes > 0}
           <span class="text-nc-mut-2/70"> · </span>{fmtBytes(card.sizeBytes)}
         {/if}

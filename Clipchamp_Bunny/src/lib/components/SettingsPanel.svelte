@@ -241,6 +241,12 @@
     role="dialog"
     aria-modal="true"
     aria-label={i18n.t('set.title')}
+    onclick={(e) => {
+      // Same contract as CommandPalette / UsageDialog / What's New: the dark
+      // area is a close target. Without it the scrim did nothing and the only
+      // ways out were the header ✕ or Esc.
+      if (e.target === e.currentTarget) layout.settingsOpen = false;
+    }}
   >
     <div
       class="t9-panel-in max-h-full w-full max-w-xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl"

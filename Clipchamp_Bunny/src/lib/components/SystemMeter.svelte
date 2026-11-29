@@ -17,6 +17,19 @@
   const inTauri = isTauri();
 
   /**
+   * Escape closes the popover. Every other top-bar popover (Tools, Cloud,
+   * Profile) already does; this one only had a click-away, so Esc did nothing
+   * and the user had to find the dark area to dismiss it.
+   */
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && open) {
+      open = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  /**
    * Browser fallback. The browser cannot read system RAM, so it must not
    * pretend to: mixing `navigator.deviceMemory` (8 GB) with the JS heap
    * (27 MB) produced "27 /8G" and a 0.3% bar. Report the heap against its
@@ -111,9 +124,14 @@
   );
 </script>
 
+<!-- Escape closes the popover; the click-away backdrop below stays as-is. -->
+<svelte:window onkeydown={onWindowKey} />
+
 <!-- ============ top-bar chip ============ -->
 <button
   onclick={() => (open = !open)}
+  aria-haspopup="dialog"
+  aria-expanded={open}
   class="mr-1 flex items-center gap-2 rounded-lg border border-nc-line bg-nc-panel-2 px-2.5 py-1 text-[11px] transition-colors hover:border-nc-brand/40"
   title={inTauri
     ? 'RAM · this app · network — click for full PC details'
@@ -183,7 +201,7 @@
     onclick={() => (open = false)}
   ></button>
   <div
-    class="fixed right-3 z-[200] w-[380px] rounded-xl border border-nc-line-2 bg-[#1E1E29] p-4 shadow-2xl"
+    class="fixed top-12 right-3 z-[200] max-h-[calc(100vh-4rem)] w-[380px] overflow-y-auto rounded-xl border border-nc-line-2 bg-[#1E1E29] p-4 shadow-2xl"
   >
     <div class="mb-3 flex items-center gap-2">
       <span

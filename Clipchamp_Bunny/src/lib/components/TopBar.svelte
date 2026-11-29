@@ -145,6 +145,7 @@
       class="ml-1 flex items-center gap-1.5 rounded-md bg-nc-panel-2 px-2.5 py-1 text-[13px] font-medium hover:bg-nc-line"
       title={i18n.t('bar.projectMenu')}
       aria-haspopup="menu"
+      aria-expanded={false}
     >
       <span class="max-w-[190px] truncate">{project.name}</span>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" class="text-nc-mut">
