@@ -409,7 +409,22 @@
       e.preventDefault();
       layout.profileOpen = false;
       layout.helpOpen = false;
+      // The update sheet is an overlay too: the same press that opens the
+      // palette closes it, instead of leaving two dialogs stacked.
+      whatsNew.hide();
       layout.commandPaletteOpen = !layout.commandPaletteOpen;
+      return;
+    }
+
+    // The update sheet takes the keyboard for real (focus moves in, Tab is
+    // trapped). It must therefore own the keys while it is open: before this
+    // guard Escape leaked to the app behind it and collapsed a revealed
+    // fullscreen toolbar, and edit shortcuts still fired through the sheet.
+    if (whatsNew.open) {
+      if (e.key === 'Escape') {
+        whatsNew.hide();
+        e.preventDefault();
+      }
       return;
     }
 

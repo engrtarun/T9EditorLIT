@@ -1,0 +1,30 @@
+{
+  "headline": "4 keyboard bugs + update notes jo har build ke saath aate hain",
+  "items": [
+    {
+      "title": "Update notes ab install ke saath bind hote hain",
+      "detail": "Notes is file me change ke saath likhe jate hain. Deploy install karte waqt unhe asli build id ke saath build.json me stamp karta hai, aur app wahi notes marker se padhti hai. Agar ye file us commit me change nahi hui jisse build bana, deploy notes stamp hi nahi karta - purane notes naye build ke naam par nahi jate.",
+      "reason": "Build id commit ka sha hota hai, aur commit apna hi sha andar nahi rakh sakta. Isliye bundle me likhi list kabhi apne build se match nahi kar sakti thi - docs isi wajah se 'update nahi hote' the."
+    },
+    {
+      "title": "What's New sheet keyboard se chalti hai",
+      "detail": "Khulte hi focus sheet par jata hai, Tab sheet ke andar hi ghumta hai, Escape band karta hai, backdrop click band karta hai, aur header me X button hai. Pehle focus usi button par rehta tha jisne sheet kholi thi, Tab peeche top bar me chala jata tha, aur Escape app tak leak ho kar fullscreen toolbar collapse kar deta tha.",
+      "reason": "Sheet aria-modal=true bol rahi thi par keyboard ka control hi nahi leti thi - screen reader aur keyboard user ke liye wo modal thi hi nahi."
+    },
+    {
+      "title": "Sheet ab sab overlays ke upar hai",
+      "detail": "z-index 120 se 460 hua. Command palette, profile menu, settings aur shortcut sheet sab iske neeche hain. Alt+K ab sheet ko band karke palette kholta hai, do dialogs ek saath stack nahi hote.",
+      "reason": "Palette (420) aur profile menu (420) sheet (120) ke upar aa rahe the - sheet khuli dikhti thi par uske buttons dabaye hi nahi ja sakte the."
+    },
+    {
+      "title": "Address bar me Escape kaam karta hai",
+      "detail": "Pehla Escape draft hata kar asli URL wapas laata hai, dusra bar se focus hata deta hai - Firefox jaisa. Engine picker khula ho to pehla Escape use band karta hai. Pehle Escape par kuch nahi hota tha aur adhoora galat URL input me chipka rehta tha.",
+      "reason": "Escape cancel karne ke liye hota hai; yahan wo key bilkul dead thi, isliye galat draft navigate karne se pehle hadtak pahunch jata tha."
+    },
+    {
+      "title": "Tab switch par address bar naya URL dikhata hai",
+      "detail": "Caret address bar me ho aur Ctrl+Tab se tab badle, to bar naye tab ka URL dikhata hai (focus bar me hi rehta hai). Pehle purane tab ka URL chipka rehta tha aur Enter naye tab ko purane page par le jata tha.",
+      "reason": "Draft ko 'focused hai to mat chhedo' rule se bachaya ja raha tha, par tab badalne par wo draft kisi aur tab ka ho chuka hota tha - navigation galat tab par jati thi."
+    }
+  ]
+}

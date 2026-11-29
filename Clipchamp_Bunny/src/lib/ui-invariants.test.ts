@@ -135,3 +135,67 @@ test("What's New shows Update Now only when a build is actually staged", () => {
     'no staged binary, no update button'
   );
 });
+
+/* --------------------------------------------------------------------------
+ * eb54a2a follow-up: four keyboard/stacking bugs found by reading the code
+ * -------------------------------------------------------------------------- */
+
+test("What's New is a real modal: focus, Tab trap, Escape, backdrop", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  assert.match(modal, /tabindex="-1"/, 'the sheet itself must be focusable');
+  assert.match(modal, /panel\.focus\(\)/, 'focus moves into the sheet on open');
+  assert.match(modal, /tabTarget\(/, 'Tab wraps inside the sheet');
+  assert.match(modal, /onkeydown=\{onKey\}/, 'the sheet handles its own keys');
+  assert.match(modal, /e\.key === 'Escape'[\s\S]{0,200}whatsNew\.hide\(\)/, 'Escape closes');
+  assert.match(modal, /onclick=\{onBackdrop\}/, 'the backdrop is a close target');
+});
+
+test("What's New sits above every other overlay, not under the palette", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  const z = /z-\[(\d+)\]/.exec(modal);
+  assert.ok(z, 'the sheet declares a z-index');
+  assert.ok(Number(z[1]) >= 450, `z-index ${z?.[1]} must clear the palette (420)`);
+});
+
+test('App gives the update sheet the keyboard while it is open', () => {
+  const app = read('../App.svelte');
+  assert.match(
+    app,
+    /if \(whatsNew\.open\) \{[\s\S]{0,200}whatsNew\.hide\(\)/,
+    'Escape/other keys must not leak to the app behind the sheet'
+  );
+  assert.match(
+    app,
+    /whatsNew\.hide\(\);\s*layout\.commandPaletteOpen = !layout\.commandPaletteOpen/,
+    'Alt+K closes the sheet before opening the palette'
+  );
+});
+
+test('the address bar cancels on Escape and follows the active tab', () => {
+  const bar = read('./components/browser/UrlBar.svelte');
+  assert.match(bar, /onkeydown=\{onInputKey\}/, 'the input owns its Escape');
+  assert.match(bar, /e\.key !== 'Escape'/, 'only Escape is handled here');
+  assert.match(bar, /draft = url;\s*return;/, 'first Escape restores the real URL');
+  assert.match(bar, /nextDraft\(/, 'the tab-change rule lives in the tested helper');
+});
+
+test('the deploy stamps release notes for the build it installs', () => {
+  const deploy = readFileSync(
+    new URL('../../../sarkari_deploy/sarkariKaam.ps1', import.meta.url),
+    'utf8'
+  );
+  assert.match(deploy, /whatsnew\.pending\.json/, 'notes are authored next to the change');
+  assert.match(deploy, /notesBuildId/, 'the marker carries the exact build id');
+  assert.match(deploy, /log -1 --format=%H -- \$notesRel/, 'stale notes are detected by commit');
+  assert.match(deploy, /stale notes NOT stamped/, 'and refused, never shipped as new');
+});
+
+test("What's New prefers the notes the deploy stamped for this build", () => {
+  const modal = read('./components/WhatsNewModal.svelte');
+  assert.match(modal, /facts\.notesBuildId === runningId/, 'only this build\u2019s stamp is used');
+  assert.match(
+    modal,
+    /const current = \$derived\(stamped \?\? release\)/,
+    'stamp wins, bundle is fallback'
+  );
+});

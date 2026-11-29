@@ -1,8 +1,9 @@
 <script lang="ts">
   import { installedBuild } from '../ipc';
   import { whatsNew } from '../stores/whatsnew.svelte';
-  import { whatsNewFor } from '../whatsnew';
+  import { whatsNewFor, type WhatsNewRelease } from '../whatsnew';
   import { WHATS_NEW_RELEASES } from '../whatsnew';
+  import { tabTarget } from '../focus-trap';
 
   /**
    * The only facts on this sheet: the build the app is actually holding.
@@ -10,12 +11,10 @@
    * show a stale identity after a deploy. Notes are looked up by that exact
    * build id — an unknown build gets "no verified notes", never an old list.
    */
-  let facts = $state<{
-    buildId: string;
-    runningBuildId: string;
-    builtAt: string;
-    version: string;
-  } | null>(null);
+  // The IPC return type, not a hand-copied shape: the last time these drifted,
+  // the marker's new fields were invisible to this component.
+  type BuildFacts = NonNullable<Awaited<ReturnType<typeof installedBuild>>>;
+  let facts = $state<BuildFacts | null>(null);
   /**
    * True while the marker is being read. The previous sheet's facts are
    * cleared *before* the open render (see the `$effect.pre` below), so a
@@ -25,12 +24,17 @@
    */
   let loading = $state(false);
   let loadError = $state('');
+  let panel: HTMLDivElement | undefined = $state();
 
   // Notes describe the build the user is RUNNING, not the marker's staged id:
   // with an update staged, the marker names the new binary while the old one
   // is still on screen, and showing the new build's notes would describe code
   // the user is not using.
   const runningId = $derived(facts ? facts.runningBuildId || facts.buildId : '');
+  /** A newer binary is on disk but the running one is still this build. */
+  const staged = $derived(
+    !!facts && !!facts.runningBuildId && facts.buildId !== facts.runningBuildId
+  );
   const verified = $derived(
     !!runningId &&
       WHATS_NEW_RELEASES.some((r) => r.buildId.toLowerCase() === runningId.toLowerCase())
@@ -39,15 +43,40 @@
   // placeholder is content, and rendering it as this build's notes made the
   // "no verified notes" state unreachable.
   const release = $derived(verified ? whatsNewFor(runningId) : null);
-  /** A newer binary is on disk but the running one is still this build. */
-  const staged = $derived(
-    !!facts && !!facts.runningBuildId && facts.buildId !== facts.runningBuildId
+  /**
+   * The notes the deploy stamped into the install marker for THIS build.
+   *
+   * They win over the bundled list because they carry the id the install
+   * actually has. The bundle cannot know its own id: the id is the commit's
+   * sha, and a commit cannot contain its own sha. Authoring the notes next to
+   * the change (`whatsnew.pending.json`) and letting the deploy bind them is
+   * what makes "docs update on every release" true instead of aspirational.
+   */
+  const stamped = $derived<WhatsNewRelease | null>(
+    facts && !staged && facts.notes?.length && facts.notesBuildId === runningId
+      ? {
+          buildId: runningId,
+          headline: facts.notesHeadline || 'Is build me kya aaya',
+          items: facts.notes
+        }
+      : null
   );
+  /** What this build actually changed: stamped notes first, then the bundle. */
+  const current = $derived(stamped ?? release);
+  const hasCurrent = $derived(!!current);
   const older = $derived(
     WHATS_NEW_RELEASES.filter((r) => r.buildId.toLowerCase() !== runningId.toLowerCase())
   );
-  /** The update the user actually installed before this one. */
-  const previous = $derived(older[0] ?? null);
+  /**
+   * The newest documented release, shown ONLY when this exact build has no
+   * note. It is labelled with its own build id and lives in its own section -
+   * it is never assigned to `release`, so an old note can never pose as this
+   * build's notes (AGENTS §15). Without it a build shipped between two notes
+   * showed nothing but "koi note nahi", which is what made the docs look dead.
+   */
+  const latest = $derived(hasCurrent ? null : (WHATS_NEW_RELEASES[0] ?? null));
+  /** The update before this one; with no exact note, `latest` already is it. */
+  const previous = $derived(hasCurrent ? (older[0] ?? null) : null);
   /** Exactly three older releases; the current build never repeats here. */
   const history = $derived(older.slice(1, 4));
 
@@ -68,6 +97,60 @@
     if (Number.isNaN(d.getTime())) return raw;
     return `${d.toLocaleString()} (local)`;
   }
+
+  /* ------------------------------------------------------------ keyboard */
+
+  /**
+   * A sheet that announces `aria-modal="true"` has to take the keyboard.
+   * This one did not: focus stayed on whatever opened it (or fell to <body>
+   * when the profile menu closed), Tab walked into the top bar behind it, and
+   * Escape was never handled at all - it leaked to the app, where it collapses
+   * a revealed fullscreen toolbar. Nothing about it was modal except the
+   * label.
+   */
+  function focusables(): HTMLElement[] {
+    if (!panel) return [];
+    return Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      whatsNew.hide();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const list = focusables();
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement as HTMLElement | null;
+    const target = tabTarget({
+      shift: e.shiftKey,
+      atFirst: active === first,
+      atLast: active === last,
+      inside: !!active && !!panel?.contains(active)
+    });
+    if (target === 'native') return;
+    e.preventDefault();
+    (target === 'first' ? first : last).focus();
+  }
+
+  /** The backdrop is a close target; a drag that started inside is not. */
+  function onBackdrop(e: MouseEvent): void {
+    if (e.target === e.currentTarget) whatsNew.hide();
+  }
+
+  // Focus the sheet itself (tabindex -1), not the first button: the reader
+  // starts at the title, and Tab then reaches Close.
+  $effect(() => {
+    if (whatsNew.open && panel) panel.focus();
+  });
 
   $effect.pre(() => {
     if (!whatsNew.open) {
@@ -106,13 +189,18 @@
 {#if whatsNew.open}
   <!-- Backdrop -->
   <div
-    class="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+    class="fixed inset-0 z-[460] flex items-center justify-center bg-black/70 backdrop-blur-sm"
     role="dialog"
     aria-modal="true"
     aria-labelledby="whats-new-title"
+    tabindex="-1"
+    onclick={onBackdrop}
+    onkeydown={onKey}
   >
     <div
-      class="relative flex max-h-[88vh] w-[min(760px,94vw)] flex-col overflow-hidden rounded-2xl border border-nc-line bg-nc-panel shadow-2xl"
+      bind:this={panel}
+      tabindex="-1"
+      class="relative flex max-h-[88vh] w-[min(760px,94vw)] flex-col overflow-hidden rounded-2xl border border-nc-line bg-nc-panel shadow-2xl outline-none"
     >
       <!-- Header -->
       <header class="shrink-0 border-b border-nc-line bg-nc-panel-2 px-6 py-4">
@@ -144,6 +232,26 @@
               Jo build abhi chal raha hai uske verified notes — identity neeche hai
             </p>
           </div>
+          <button
+            type="button"
+            onclick={() => whatsNew.hide()}
+            class="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-md text-nc-mut transition-colors hover:bg-nc-panel-2 hover:text-nc-txt"
+            aria-label="Close update notes"
+            title="Close (Esc)"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
         {#if loading}
           <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
@@ -153,12 +261,12 @@
           <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
             Build identity read nahi hui ({loadError}) - isliye koi note nahi dikhaya ja raha.
           </p>
-        {:else if release}
-          <h2 class="mt-3 text-[15px] font-medium text-nc-brand">{release.headline}</h2>
+        {:else if current}
+          <h2 class="mt-3 text-[15px] font-medium text-nc-brand">{current.headline}</h2>
         {:else}
           <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
-            Is build ({facts?.buildId ?? 'unknown'}) ke liye verified notes nahi hain. Exact changes
-            dekhne ke liye CI run / commit ka diff dekho.
+            Is build (<span class="font-mono">{runningId || 'unknown'}</span>) ka apna note abhi
+            nahi likha gaya — neeche latest documented changes hain, apne build id ke saath.
           </p>
         {/if}
         {#if facts}
@@ -192,8 +300,8 @@
             <p class="text-[13px] leading-relaxed text-nc-mut">
               Marker se exact build id padhi ja rahi hai...
             </p>
-          {:else if release}
-            {#each release.items as item, i (i)}
+          {:else if current}
+            {#each current.items as item, i (i)}
               <section class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
                 <h3 class="flex items-start gap-2 text-[14px] font-semibold text-nc-txt">
                   <span class="mt-0.5 text-nc-brand">•</span>
@@ -210,9 +318,31 @@
             {/each}
           {:else}
             <p class="text-[13px] leading-relaxed text-nc-mut">
-              Koi verified note nahi. Notes tabhi add hote hain jab koi change commit ke saath
-              verify ho.
+              Is exact build ke liye koi note nahi. Neeche sabse naya documented change-set hai —
+              uska build id saath hai, taaki pata rahe ye kis build ka hai.
             </p>
+            {#if latest}
+              <section
+                class="rounded-xl border border-dashed border-nc-brand/40 bg-nc-panel-2/40 p-4"
+              >
+                <div class="text-[10px] font-semibold uppercase tracking-widest text-nc-brand">
+                  Latest documented changes · {latest.buildId}
+                </div>
+                <h3 class="mt-1 text-[14px] font-semibold text-nc-txt">{latest.headline}</h3>
+                <ul class="mt-2 space-y-1.5">
+                  {#each latest.items as item, i (i)}
+                    <li class="text-[12px] leading-relaxed text-nc-mut">
+                      <span class="text-nc-brand">•</span>
+                      <span class="font-medium text-nc-txt">{item.title}</span>
+                      — {item.detail}
+                    </li>
+                  {/each}
+                </ul>
+                <p class="mt-2 text-[11px] leading-relaxed text-nc-mut-2">
+                  Ye notes {latest.buildId} ke diff se likhe gaye the — is build ke nahi.
+                </p>
+              </section>
+            {/if}
           {/if}
         </div>
 

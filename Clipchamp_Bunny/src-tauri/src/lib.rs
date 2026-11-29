@@ -1502,6 +1502,35 @@ pub struct InstalledBuild {
     /// fail to parse and the update button would never appear.
     #[serde(default)]
     pub update_ready: bool,
+    /// Release notes the deploy stamped for this exact build.
+    ///
+    /// They are authored in `Clipchamp_Bunny/whatsnew.pending.json` in the
+    /// same commit as the change, and the deploy stamps the real build id onto
+    /// them while installing. Notes in the frontend bundle cannot do that: the
+    /// id is the commit's sha, and a commit cannot contain its own sha. The
+    /// marker is where the prose and the id finally meet.
+    ///
+    /// `default` keeps a marker written before this field parseable.
+    #[serde(default)]
+    pub notes: Vec<InstalledBuildNote>,
+    /// The exact build id the notes above were stamped for.
+    #[serde(default)]
+    pub notes_build_id: String,
+    /// The headline that goes with those notes.
+    #[serde(default)]
+    pub notes_headline: String,
+}
+
+/// One line of release notes, as the deploy writes it into the marker.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledBuildNote {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub detail: String,
+    #[serde(default)]
+    pub reason: String,
 }
 
 /// The folder the app was installed into.

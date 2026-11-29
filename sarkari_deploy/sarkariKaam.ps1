@@ -594,6 +594,44 @@ function Invoke-SarkariInstall([object]$BuildOutput) {
         ciRunUrl       = $BuildOutput.Manifest.ciRunUrl
         host           = $env:COMPUTERNAME
     }
+    # ---- release notes for THIS build --------------------------------
+    # `whatsnew.pending.json` is written in the same commit as the change.
+    # The build id is that commit's sha, so the source file cannot contain it;
+    # the deploy stamps the id it actually installed onto the notes, and the
+    # app reads them back from the marker. The staleness check is the point:
+    # a pending file this commit did NOT touch describes an older change and
+    # must never be presented as this build's notes.
+    $notesRel = 'Clipchamp_Bunny/whatsnew.pending.json'
+    $notesFile = Join-Path $WorkspaceRoot ($notesRel -replace '/', [IO.Path]::DirectorySeparatorChar)
+    if (Test-Path -LiteralPath $notesFile) {
+        $notesCommit = [string]((& git -C $WorkspaceRoot log -1 --format=%H -- $notesRel 2>$null) | Select-Object -First 1)
+        $notesCommit = $notesCommit.Trim()
+        if ($notesCommit -and $notesCommit -eq [string]$BuildOutput.Manifest.gitCommit) {
+            try {
+                $pending = Get-Content -LiteralPath $notesFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                $noteItems = @($pending.items | Where-Object { $_.title -and $_.detail } | ForEach-Object {
+                    [ordered]@{
+                        title  = [string]$_.title
+                        detail = [string]$_.detail
+                        reason = [string]$_.reason
+                    }
+                })
+                if ($noteItems.Count -eq 0) {
+                    Write-Host '    [!] whatsnew.pending.json has no usable item - notes NOT stamped' -ForegroundColor Yellow
+                } else {
+                    $markerData['notesBuildId'] = $BuildOutput.Manifest.buildId
+                    $markerData['notesHeadline'] = [string]$pending.headline
+                    $markerData['notes'] = $noteItems
+                    Write-Host "    [ok] release notes stamped for $($BuildOutput.Manifest.buildId) ($($noteItems.Count) item(s))" -ForegroundColor Green
+                }
+            } catch {
+                Write-Host "    [!] whatsnew.pending.json is not valid JSON - notes NOT stamped: $($_.Exception.Message)" -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host '    [!] whatsnew.pending.json was not changed by this commit - stale notes NOT stamped' -ForegroundColor Yellow
+        }
+    }
+
     $markerJson = $markerData | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($MarkerFile, $markerJson, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "    [ok] build.json marker updated (Mode: $installMode)" -ForegroundColor Green

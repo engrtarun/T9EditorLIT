@@ -26,6 +26,40 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    buildId: 'ci-eb54a2a',
+    headline: "What's New ab asli build ke hisaab se chalti hai",
+    items: [
+      {
+        title: 'Notes ab jo build chal raha hai uske hain, staged marker ke nahi',
+        detail:
+          'Sheet marker ka buildId padh rahi thi. Update staged hota to purani app ke upar naye build ke notes dikhte the. Ab lookup runningBuildId se hota hai, aur staged hone par ek banner batata hai ki naya build disk par hai.',
+        reason:
+          'Jo code screen par chal raha hai wahi describe hona chahiye - staged binary ka note padhna aisa document dikhana tha jo abhi install hi nahi hua.'
+      },
+      {
+        title: 'Normal install par bhi notes khulti hain',
+        detail:
+          'Auto-open sirf updateReady par hota tha, yaani sirf jab app chal rahi ho aur naya build stage ho. App band karke deploy karne par (sabse common raasta) modal kabhi nahi khulta tha. Ab har naye running build par ek baar khulta hai, localStorage me build id yaad rakhta hai.',
+        reason:
+          'Update aata tha, docs kabhi dikhte hi nahi the - kyunki unhe kholne wala trigger hi sirf staged path par tha.'
+      },
+      {
+        title: 'Unknown build par "koi note nahi" ab sach me dikhta hai',
+        detail:
+          'whatsNewFor() unknown build par bhi truthy placeholder deta tha, isliye {#if release} hamesha sach tha aur empty state dead thi. Ab release null hota hai aur placeholder notes ki tarah render nahi hota.',
+        reason:
+          'Jhootha "verified" block dikhane se behtar hai saaf batana ki is build ka note nahi hai.'
+      },
+      {
+        title: 'Pichla update + exactly 3 purane docs',
+        detail:
+          'Sheet me ab teen hisse hain: is build ke notes, pichle update me kya aaya (alag label ke saath), aur history me exactly 3 purane builds. Current build history se filter hota hai.',
+        reason:
+          'Log purane notes dobara padhna chahte the, par unbounded list aur current build ka duplicate history ko bekaar bana rahe the.'
+      }
+    ]
+  },
+  {
     buildId: 'ci-a6a8613',
     headline: 'Alt+K har overlay ke upar + update notes ka darwaza',
     items: [

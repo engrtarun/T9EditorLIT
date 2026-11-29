@@ -1277,6 +1277,10 @@ export function installedBuild(): Promise<{
   buildId: string;
   runningBuildId: string;
   updateReady: boolean;
+  /** Release notes the deploy stamped for THIS build (empty when none). */
+  notes: { title: string; detail: string; reason: string }[];
+  notesBuildId: string;
+  notesHeadline: string;
 } | null> {
   return invoke<{
     builtAt: string;
@@ -1284,6 +1288,9 @@ export function installedBuild(): Promise<{
     buildId: string;
     runningBuildId: string;
     updateReady: boolean;
+    notes: { title: string; detail: string; reason: string }[];
+    notesBuildId: string;
+    notesHeadline: string;
   } | null>('installed_build');
 }
 

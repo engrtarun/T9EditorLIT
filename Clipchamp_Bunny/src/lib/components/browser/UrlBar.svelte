@@ -20,6 +20,7 @@
    */
   import { browser, toUrl } from '../../stores/browser.svelte';
   import { toast } from '../../stores/toast.svelte';
+  import { nextDraft } from '../../urlbar-draft';
   import SiteIcon from './SiteIcon.svelte';
   import EnginePicker from './EnginePicker.svelte';
   import {
@@ -34,15 +35,50 @@
   let draft = $state('');
   let focused = $state(false);
   let input: HTMLInputElement | undefined = $state();
+  /** The tab the current draft was written against. */
+  let draftTabId = $state<string | null>(null);
 
   /** The saved web engine, mirrored locally so the chip repaints after a pick. */
   let engine = $state(getSearchEngine('web'));
   let wrap: HTMLDivElement | undefined = $state();
 
-  /** Unfocused → mirror the tab. Focused → the user's draft is sacred. */
+  /**
+   * Unfocused → mirror the tab. Focused → the user's draft is sacred, EXCEPT
+   * when the active tab itself changed (Ctrl+Tab with the caret in the bar):
+   * then the draft belongs to a tab that is no longer on screen, and Enter
+   * would navigate the new tab to the old page. `nextDraft` is pure so both
+   * halves are tested in urlbar-draft.test.ts.
+   */
   $effect(() => {
-    if (!focused) draft = tab?.url === 'about:blank' ? '' : (tab?.url ?? '');
+    const next = nextDraft({
+      prevTabId: draftTabId,
+      tabId: tab?.id ?? null,
+      url: tab?.url === 'about:blank' ? '' : (tab?.url ?? ''),
+      focused,
+      draft
+    });
+    draftTabId = next.tabId;
+    if (next.draft !== draft) draft = next.draft;
   });
+
+  /**
+   * Firefox's Escape in the address bar: the first press restores the real
+   * URL (cancelling the draft), the next one leaves the bar. Before this the
+   * key did nothing at all - a half-typed wrong URL stuck to the input until
+   * the user navigated somewhere. The engine picker closes itself in the
+   * capture phase, so it still wins the first Escape while it is open.
+   */
+  function onInputKey(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const url = tab?.url === 'about:blank' ? '' : (tab?.url ?? '');
+    if (draft !== url) {
+      draft = url;
+      return;
+    }
+    input?.blur();
+  }
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -199,6 +235,7 @@
       data-urlbar-input
       onfocus={() => (focused = true)}
       onblur={() => (focused = false)}
+      onkeydown={onInputKey}
       placeholder={tab && tab.url && tab.url !== 'about:blank'
         ? tab.url
         : 'Search ya address likho…'}
