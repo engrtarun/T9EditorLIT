@@ -25,6 +25,11 @@
       "title": "Tab switch par address bar naya URL dikhata hai",
       "detail": "Caret address bar me ho aur Ctrl+Tab se tab badle, to bar naye tab ka URL dikhata hai (focus bar me hi rehta hai). Pehle purane tab ka URL chipka rehta tha aur Enter naye tab ko purane page par le jata tha.",
       "reason": "Draft ko 'focused hai to mat chhedo' rule se bachaya ja raha tha, par tab badalne par wo draft kisi aur tab ka ho chuka hota tha - navigation galat tab par jati thi."
+    },
+    {
+      "title": "Sheet ke title se Shift+Tab bhi andar hi rehta hai",
+      "detail": "Focus shuru me sheet par hota hai (title), aur wahan se Shift+Tab seedha aakhri control par jata hai - peeche top bar me nahi. Pehle wo ek edge case reh gaya tha: panel se ulta Tab dialog se bahar nikal jata tha.",
+      "reason": "Modal ka matlab hai keyboard kahin na jaaye; pehla hi Shift+Tab bahar jana wahi purana bug tha, bas ulti direction me."
     }
   ]
 }

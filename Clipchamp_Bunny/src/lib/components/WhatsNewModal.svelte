@@ -130,10 +130,14 @@
     const last = list[list.length - 1];
     if (!first || !last) return;
     const active = document.activeElement as HTMLElement | null;
+    // The sheet itself is focusable (tabindex -1) so the reader starts at the
+    // title. From there Shift+Tab must land on the LAST control, not walk out
+    // of the dialog backwards.
+    const onPanel = !!active && active === panel;
     const target = tabTarget({
       shift: e.shiftKey,
-      atFirst: active === first,
-      atLast: active === last,
+      atFirst: active === first || (onPanel && !e.shiftKey),
+      atLast: active === last || (onPanel && e.shiftKey),
       inside: !!active && !!panel?.contains(active)
     });
     if (target === 'native') return;
