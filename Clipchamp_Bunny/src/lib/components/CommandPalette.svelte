@@ -292,10 +292,6 @@
   $effect(() => {
     query;
     active = 0;
-    // A new question invalidates the previous answer.
-    aiAnswer = '';
-    aiNav = 'none';
-    aiError = '';
   });
 
   async function loadProjectsNow() {
@@ -322,12 +318,17 @@
     aiAnswer = '';
     aiNav = 'none';
     aiLoading = false;
+    aiError = '';
     void loadProjectsNow();
     // Focus has to land AFTER the native webview is parked (when the palette
     // opens over the browser): parking is async IPC, so a single rAF was too
     // early and typing went nowhere. window.focus() re-claims OS keyboard
     // focus for the main webview, and the retries cover the parking round-trip.
     const focusInput = () => {
+      // Never churn focus once the input already owns it: re-focusing a
+      // focused input while the user is typing resets the caret and drops
+      // keystrokes (the "typed letter disappears" bug).
+      if (document.activeElement === inputEl) return;
       try {
         window.focus();
       } catch {
@@ -339,7 +340,9 @@
       }
     };
     requestAnimationFrame(() => focusInput());
-    setTimeout(focusInput, 120);
+    setTimeout(() => {
+      if (document.activeElement !== inputEl) focusInput();
+    }, 120);
   }
 
   /** Ask Gemini from the palette: answer + optional nav to a screen. */
