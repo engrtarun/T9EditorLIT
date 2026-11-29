@@ -65,6 +65,8 @@ export interface BrowserKeyDeps {
   devTools(): void;
   /** Ctrl+M — mute/unmute this tab (Firefox's mute chord). */
   toggleMute(): void;
+  /** Alt+K — the app-wide command palette, from inside the page too. */
+  openPalette(): void;
 }
 
 /** An action's name + all Firefox combos that fire it. */
@@ -113,6 +115,11 @@ export const BINDINGS: Entry[] = [
   // for a key for pin).
   B('pinTab', ['ctrl+shift+p'], true),
   B('closeBrowserView', ['ctrl+shift+w'], true),
+  // Alt+K is the app-wide palette. It lives in THIS map as well because a
+  // focused page is a separate native webview: its keys are reported by
+  // `browser_shim.js` and resolved through this table. Without the row the
+  // palette was unreachable exactly where the user spends their time.
+  B('openPalette', ['alt+k'], true),
   // ── navigation ──────────────────────────────────────────────────────────
   B('back', ['alt+arrowleft', 'ctrl+arrowleft', 'backspace']),
   B('forward', ['alt+arrowright', 'ctrl+arrowright', 'shift+backspace']),

@@ -643,6 +643,9 @@
     ['ctrl+k', 'focusUrlbar', 0, true],
     ['ctrl+e', 'focusUrlbar', 0, true],
     ['f6', 'focusUrlbar', 0, true],
+    // The app-wide command palette. A focused page is its own native webview,
+    // so this table is the ONLY way Alt+K can reach the app from there.
+    ['alt+k', 'openPalette', 0, true],
     ['ctrl+j', 'downloads', 0, true],
     ['ctrl+shift+y', 'downloads', 0, true],
     ['ctrl+h', 'history', 0, false],

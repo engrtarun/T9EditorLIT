@@ -1,0 +1,80 @@
+/**
+ * Source-level regression guards for the six UI bugs fixed in `0fb971a`.
+ *
+ * WHY SOURCE-LEVEL
+ * ----------------
+ * These bugs were all one-line omissions in Svelte markup (a missing
+ * `pointer-events-auto`, a raw `tab.url` in a placeholder, a command that
+ * forgot to open the browser). A DOM test would need a browser; the omission
+ * itself is visible in the file, so the file is what we assert on.
+ *
+ * This is the "old bug came back" jugaad: `npm run test` fails the moment a
+ * future edit reintroduces one of them, before it can be shipped.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+const toasts = read('./components/Toasts.svelte');
+const urlbar = read('./components/browser/UrlBar.svelte');
+const shortcuts = read('./components/ShortcutsHelp.svelte');
+const palette = read('./components/CommandPalette.svelte');
+const browserKeys = read('./browser-keys.ts');
+
+test('toast pill re-enables pointer events (hover-hold needs a real target)', () => {
+  assert.match(toasts, /pointer-events-none/, 'container stays click-through');
+  assert.match(
+    toasts,
+    /pointer-events-auto/,
+    'the pill must opt back in, or onpointerenter never fires'
+  );
+});
+
+test('a blank tab never prints about:blank in the address bar', () => {
+  assert.doesNotMatch(
+    urlbar,
+    /placeholder=\{tab \? tab\.url/,
+    'placeholder must check about:blank'
+  );
+  assert.match(urlbar, /tab\.url !== 'about:blank'/);
+});
+
+test('the shortcut sheet teaches Alt+K for the palette, never Ctrl+K', () => {
+  assert.doesNotMatch(
+    shortcuts,
+    /Ctrl \+ K har jagah Command Palette/,
+    'Ctrl+K is the address bar in the browser; the palette is Alt+K'
+  );
+  assert.match(shortcuts, /Alt \+ K har jagah Command Palette/);
+});
+
+test('palette Downloads opens the browser before the panel', () => {
+  const downloadsCmd = /id: 'browse-downloads'[\s\S]{0,700}?run: \(\) => \{([\s\S]{0,300}?)\}/.exec(
+    palette
+  );
+  assert.ok(downloadsCmd, 'the browse-downloads command must exist');
+  assert.match(
+    downloadsCmd[1],
+    /app\.openBrowser\(app\.view\)/,
+    'DownloadsPanel only renders inside BrowserView'
+  );
+});
+
+test('the palette keeps its Tab trap wired to the tested helper', () => {
+  assert.match(palette, /import \{ tabTarget \} from '\.\.\/focus-trap'/);
+  assert.match(palette, /onkeydown=\{onDialogKey\}/);
+});
+
+test('Alt+K is reachable from a focused page, not just the app shell', () => {
+  // The page is a separate native webview: its keydown never reaches
+  // App.svelte, so the shim table and the browser map are the only doors.
+  assert.match(
+    browserKeys,
+    /B\('openPalette', \['alt\+k'\]/,
+    'the browser map must resolve Alt+K to openPalette'
+  );
+  const shim = read('../../src-tauri/src/browser_shim.js');
+  assert.match(shim, /\['alt\+k', 'openPalette'/, 'the page shim must report Alt+K');
+});

@@ -2,6 +2,7 @@
   import { installedBuild } from '../ipc';
   import { whatsNew } from '../stores/whatsnew.svelte';
   import { whatsNewFor } from '../whatsnew';
+  import { WHATS_NEW_RELEASES } from '../whatsnew';
 
   /**
    * The only facts on this sheet: the build the app is actually holding.
@@ -15,8 +16,19 @@
     builtAt: string;
     version: string;
   } | null>(null);
+  /**
+   * True while the marker is being read. The previous sheet's facts are
+   * cleared *before* the open render (see the `$effect.pre` below), so a
+   * freshly opened modal can never paint last deploy's identity - that was
+   * the glitch where old notes appeared for one frame (or forever, if the
+   * read failed) after an update.
+   */
+  let loading = $state(false);
+  let loadError = $state('');
 
-  const release = $derived(whatsNewFor(facts?.buildId));
+  // `null` while the marker is being read (or when it could not be read), so
+  // the sheet never paints a release block it has not verified for THIS open.
+  const release = $derived(facts ? whatsNewFor(facts.buildId) : null);
 
   /**
    * The marker has shipped `builtAt` in two shapes: ISO-8601 with a `Z` (CI)
@@ -36,14 +48,34 @@
     return `${d.toLocaleString()} (local)`;
   }
 
-  $effect(() => {
-    if (!whatsNew.open) return;
+  $effect.pre(() => {
+    if (!whatsNew.open) {
+      // Drop the sheet's facts on close as well: the next open must read the
+      // marker fresh, and a failed read must not resurrect this build's data.
+      facts = null;
+      loading = false;
+      loadError = '';
+      return;
+    }
     let dead = false;
+    facts = null;
+    loading = true;
+    loadError = '';
     void installedBuild()
       .then((b) => {
-        if (!dead && b) facts = b;
+        if (dead) return;
+        if (!b) {
+          loadError = 'install marker nahi mila';
+          return;
+        }
+        facts = b;
       })
-      .catch(() => {});
+      .catch((e: unknown) => {
+        if (!dead) loadError = e instanceof Error ? e.message : String(e);
+      })
+      .finally(() => {
+        if (!dead) loading = false;
+      });
     return () => {
       dead = true;
     };
@@ -92,7 +124,15 @@
             </p>
           </div>
         </div>
-        {#if release}
+        {#if loading}
+          <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
+            Installed build padhi ja rahi hai...
+          </p>
+        {:else if loadError}
+          <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
+            Build identity read nahi hui ({loadError}) - isliye koi note nahi dikhaya ja raha.
+          </p>
+        {:else if release}
           <h2 class="mt-3 text-[15px] font-medium text-nc-brand">{release.headline}</h2>
         {:else}
           <p class="mt-3 text-[13px] leading-relaxed text-nc-mut">
@@ -117,7 +157,11 @@
       <!-- Body -->
       <div class="flex-1 overflow-y-auto px-6 py-4">
         <div class="space-y-5">
-          {#if release}
+          {#if loading}
+            <p class="text-[13px] leading-relaxed text-nc-mut">
+              Marker se exact build id padhi ja rahi hai...
+            </p>
+          {:else if release}
             {#each release.items as item, i (i)}
               <section class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
                 <h3 class="flex items-start gap-2 text-[14px] font-semibold text-nc-txt">
@@ -140,9 +184,37 @@
             </p>
           {/if}
         </div>
-      </div>
 
-      <!-- Footer -->
+        <!--
+          The archive: past releases, clearly labelled as HISTORY. It sits
+          under the current-build block and never feeds `whatsNewFor`, so the
+          "no stale notes" rule (AGENTS §15) still holds - an old note can be
+          read here, but it can never masquerade as this build's notes.
+        -->
+        <details class="mt-5 rounded-xl border border-nc-line bg-nc-panel-2/40 p-3">
+          <summary class="cursor-pointer text-[12px] font-semibold text-nc-mut">
+            Purane update notes (history) — {WHATS_NEW_RELEASES.length} builds
+          </summary>
+          <p class="mt-2 text-[11px] leading-relaxed text-nc-mut-2">
+            Ye purane builds ke notes hain — sirf history ke liye. Ye is build ke liye "verified"
+            nahi hain, isliye upar wale section me inhe kabhi mix nahi kiya jata.
+          </p>
+          {#each WHATS_NEW_RELEASES as r (r.buildId)}
+            <section class="mt-3 border-t border-nc-line/50 pt-2">
+              <div class="font-mono text-[10px] text-nc-mut-2">{r.buildId}</div>
+              <h4 class="text-[12px] font-semibold text-nc-txt">{r.headline}</h4>
+              <ul class="mt-1 space-y-1">
+                {#each r.items as it, i (i)}
+                  <li class="text-[11px] leading-relaxed text-nc-mut">
+                    <span class="text-nc-brand">•</span>
+                    {it.title}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/each}
+        </details>
+      </div>
       <footer
         class="shrink-0 flex items-center justify-end gap-2 border-t border-nc-line bg-nc-panel-2 px-6 py-3"
       >

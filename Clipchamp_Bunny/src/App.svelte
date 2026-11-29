@@ -240,6 +240,9 @@
     },
     openHelp: () => {
       layout.helpOpen = true;
+    },
+    openPalette: () => {
+      layout.commandPaletteOpen = true;
     }
   } satisfies BrowserKeyDeps;
 
@@ -302,7 +305,23 @@
       runBrowserAction(action, value ?? 0, browserDeps);
       // Actions that need the chrome also have to pull the OS keyboard focus
       // out of the page webview, or the address bar has a caret but no keys.
-      if (action === 'focusUrlbar' || action === 'newTab') void browserFocusShell();
+      // Tab switches and closes belong here too: the page that owned the
+      // keyboard is hidden or destroyed by the action, and Windows leaves the
+      // focus on that dead child HWND. That was "Ctrl+W sirf ek baar chalta
+      // hai": the first close worked, every later chord landed on nothing.
+      if (
+        action === 'focusUrlbar' ||
+        action === 'newTab' ||
+        action === 'closeTab' ||
+        action === 'selectTabN' ||
+        action === 'lastTab' ||
+        action === 'prevTab' ||
+        action === 'nextTab' ||
+        action === 'moveTab' ||
+        action === 'reopenClosedTab'
+      ) {
+        void browserFocusShell();
+      }
     })
       .then((unlisten) => {
         if (dead) unlisten();
@@ -369,7 +388,10 @@
     // The transcript import dialog owns the keyboard while it is open. It
     // handles its own Escape; nothing here may act on a key typed into it.
     if (layout.commandPaletteOpen) {
-      if (e.key === 'Escape') {
+      if (
+        e.key === 'Escape' ||
+        (e.altKey && !e.ctrlKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK'))
+      ) {
         layout.commandPaletteOpen = false;
         e.preventDefault();
       }
@@ -424,7 +446,12 @@
     // (the address bar) inside the browser, so the palette takes the other K
     // chord and works on Home, Studio and Browser alike — one meaning on every
     // screen, no conflict with the browser's own search key.
-    if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    if (
+      e.altKey &&
+      !e.ctrlKey &&
+      !e.shiftKey &&
+      (e.key.toLowerCase() === 'k' || e.code === 'KeyK')
+    ) {
       e.preventDefault();
       layout.commandPaletteOpen = !layout.commandPaletteOpen;
       return;

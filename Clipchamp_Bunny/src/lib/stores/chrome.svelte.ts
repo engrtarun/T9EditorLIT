@@ -44,6 +44,14 @@ class ChromeStore {
    */
   fullscreenRevealed = $state(false);
 
+  /**
+   * One fullscreen transition at a time. Set synchronously before the first
+   * `await`, so a second door reporting the same F11 press returns instead of
+   * racing the first `isFullscreen()` read (which made one press look like a
+   * no-op, or two presses stick in fullscreen).
+   */
+  private toggling = false;
+
   constructor() {
     if (typeof localStorage === 'undefined') return;
     try {
@@ -87,31 +95,42 @@ class ChromeStore {
    * revealed flag resets to "collapsed".
    */
   async toggleFullscreen(): Promise<boolean> {
-    if (isTauri()) {
+    // One toggle at a time. Two doors can report the same F11 press (the page
+    // shim and the shell's own key handler), and two awaited calls both read
+    // the OLD `isFullscreen()` before either finishes: the window then enters
+    // fullscreen twice or never leaves it. The flag is set synchronously, so
+    // the second caller returns the first caller's state instead of racing.
+    if (this.toggling) return this.fullscreen;
+    this.toggling = true;
+    try {
+      if (isTauri()) {
+        try {
+          const win = getCurrentWindow();
+          const on = !(await win.isFullscreen());
+          await win.setFullscreen(on);
+          this.fullscreen = on;
+          this.fullscreenRevealed = false;
+        } catch {
+          /* missing permission: the state stays as it was */
+        }
+        return this.fullscreen;
+      }
       try {
-        const win = getCurrentWindow();
-        const on = !(await win.isFullscreen());
-        await win.setFullscreen(on);
-        this.fullscreen = on;
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          this.fullscreen = false;
+        } else {
+          await document.documentElement.requestFullscreen();
+          this.fullscreen = true;
+        }
         this.fullscreenRevealed = false;
       } catch {
-        /* missing permission: the state stays as it was */
+        /* not a user gesture, or the preview frame refuses */
       }
       return this.fullscreen;
+    } finally {
+      this.toggling = false;
     }
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-        this.fullscreen = false;
-      } else {
-        await document.documentElement.requestFullscreen();
-        this.fullscreen = true;
-      }
-      this.fullscreenRevealed = false;
-    } catch {
-      /* not a user gesture, or the preview frame refuses */
-    }
-    return this.fullscreen;
   }
 
   /**

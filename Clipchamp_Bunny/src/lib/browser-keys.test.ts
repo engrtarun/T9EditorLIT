@@ -172,12 +172,15 @@ describe('browser keys — the Firefox map', () => {
       dispatchBrowserKey(asEvt(combo), deps);
       assert.equal(calls.at(-1)!.action, 'focusUrlbar');
     }
-    // Alt+K is the command palette EVERYWHERE now: the browser map must not
-    // claim it, or the shell's palette branch could never run inside the
-    // browser. Ctrl+K stays Firefox's search key, as the table above asserts.
+    // Alt+K is the command palette EVERYWHERE now, and it lives in THIS map
+    // too: a focused page is a separate native webview whose keys arrive via
+    // `browser_shim.js` and resolve through this table. Without the row the
+    // palette was unreachable from the page - the place the user lives in.
+    // Ctrl+K stays Firefox's search key, as the table above asserts.
     const before = calls.length;
-    assert.equal(dispatchBrowserKey(asEvt(ev('k', { altKey: true })), deps), false);
-    assert.equal(calls.length, before, 'Alt+K must not resolve to a browser action');
+    assert.equal(dispatchBrowserKey(asEvt(ev('k', { altKey: true })), deps), true);
+    assert.equal(calls.length, before + 1);
+    assert.equal(calls.at(-1)!.action, 'openPalette');
   });
 
   it('page: bookmark, panels, save, print, source, zoom', () => {
