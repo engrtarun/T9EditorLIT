@@ -1,15 +1,15 @@
 {
-  "headline": "Update notes ab guarantee ke saath — aur naya UI, Hinglish",
+  "headline": "Update notes ab guarantee ke saath - aur naya UI, Hinglish",
   "items": [
     {
       "title": "Har update ke saath docs ka guarantee",
-      "detail": "Deploy ab notes ke bina fail hota hai. whatsnew.pending.json agar us commit me change nahi hua jisse build bana, ya invalid/empty hua, to deploy install se pehle hi abort hota hai — update button bina docs ke kabhi nahi aata. Emergency deploy me bhi notes mandatory hain.",
+      "detail": "Deploy ab notes ke bina fail hota hai. whatsnew.pending.json agar us commit me change nahi hua jisse build bana, ya invalid/empty hua, to deploy install se pehle hi abort hota hai - update button bina docs ke kabhi nahi aata. Emergency deploy me bhi notes mandatory hain.",
       "reason": "Pehle notes nahi milne par deploy warning print karke marker likh leta tha, isliye update button dikh jata tha par docs gayab rehte the. Ab notes preflight gate hai, install se pehle."
     },
     {
-      "title": "Release notes skill — agents Hinglish me likhte hain",
-      "detail": "Repo me t9-release-notes skill add hui. Koi bhi agent update ship kare to yeh skill use karke whatsnew.pending.json me Hinglish notes likhta hai — title/detail/reason rules, no fakeness (sirf diff me jo aaya usi ka claim). AGENTS.md §15 is skill ko point karta hai.",
-      "reason": "Notes Hinglish me likhne ka ek consistent style nahi tha — kabhi English, kabhi mixed, kabhi lamba. Skill se har agent same format me likhega, isliye padhte hue boring nahi hoga."
+      "title": "Release notes skill - agents Hinglish me likhte hain",
+      "detail": "Repo me t9-release-notes skill add hui. Koi bhi agent update ship kare to yeh skill use karke whatsnew.pending.json me Hinglish notes likhta hai - title/detail/reason rules, no fakeness (sirf diff me jo aaya usi ka claim). AGENTS.md section 15 is skill ko point karta hai.",
+      "reason": "Notes Hinglish me likhne ka ek consistent style nahi tha - kabhi English, kabhi mixed, kabhi lamba. Skill se har agent same format me likhega, isliye padhte hue boring nahi hoga."
     },
     {
       "title": "What's New sheet ka naya look",
@@ -19,12 +19,17 @@
     {
       "title": "Pichla update aur history ab sahi build ke relative hain",
       "detail": "Pehle 'Pichle update me kya aaya' section older running build par naya release dikhata tha. Ab release list newest-first hai aur 'previous' sirf running build se strictly purane release ko dikhata hai. History bhi wahi se teen tak hoti hai.",
-      "reason": "Bundle newest-first order ko ignore karke older[0] lena bug tha — user older build chalata to uske 'pichle update' me future release aa jata tha."
+      "reason": "Bundle newest-first order ko ignore karke older[0] lena bug tha - user older build chalata to uske 'pichle update' me future release aa jata tha."
     },
     {
       "title": "Version ab asli tauri.conf.json se aata hai",
       "detail": "build.json me version '0.1.0' hardcoded tha jabki tauri.conf.json '0.2.0' bola. Ab deploy sarkariKaam.ps1 version tauri.conf.json se padhta hai, isliye sheet pe sahi version dikhta hai.",
       "reason": "Hardcoded value config se drift kar gaya tha; user sheet par v0.1.0 dekh raha tha jo kabhi ship hi nahi hua."
+    },
+    {
+      "title": "Command palette me ab type ho sakta hai",
+      "detail": "Alt+K se palette khulta tha lekin type karne par letter gayab ho jata tha - focus retry loop (window.focus + input.focus) typing ke dauran bhi chalta tha, jo caret reset kar deta tha. Ab retry sirf tab chalta hai jab input focus nahi hai, aur per-keystroke state writes kam ho gaye.",
+      "reason": "Open() me focusInput 120ms baad bhi unconditionally chalta tha; user ne 'a' type kiya aur wo gayab ho gaya. Guard (document.activeElement === inputEl) se typing safe ho gaya."
     }
   ]
 }
