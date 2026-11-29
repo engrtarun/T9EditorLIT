@@ -115,6 +115,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/transcribe", s.handleTranscribe)
 	s.mux.HandleFunc("POST /v1/correct", s.handleCorrect)
 	s.mux.HandleFunc("POST /v1/analyze", s.handleAnalyze)
+	s.mux.HandleFunc("POST /v1/ask", s.handleAsk)
 
 	// The local measurement of a source's audio: the noise floor, the speech
 	// level, the ratio between them and the silence threshold the cut map

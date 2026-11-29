@@ -22,7 +22,7 @@
   import { appearance } from '../stores/appearance.svelte';
   import { browser } from '../stores/browser.svelte';
   import { downloads } from '../stores/downloads.svelte';
-  import { defaultDbPath, loadProjects } from '../ipc';
+  import { defaultDbPath, loadProjects, askAi } from '../ipc';
   import type { RustProject } from '../ipc';
   import { tabTarget } from '../focus-trap';
   import { fly, fade } from 'svelte/transition';
@@ -44,6 +44,11 @@
   let restoreTo: HTMLElement | null = null;
   let projects = $state<RustProject[]>([]);
   let loadingProjects = $state(false);
+  /** Ask-Gemini state for the palette's AI row. */
+  let aiAnswer = $state('');
+  let aiLoading = $state(false);
+  let aiNav = $state('none');
+  let aiError = $state('');
 
   const reduceMotion = $derived(
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -284,6 +289,15 @@
     if (active >= filtered.length) active = Math.max(0, filtered.length - 1);
   });
 
+  $effect(() => {
+    query;
+    active = 0;
+    // A new question invalidates the previous answer.
+    aiAnswer = '';
+    aiNav = 'none';
+    aiError = '';
+  });
+
   async function loadProjectsNow() {
     if (loadingProjects) return;
     loadingProjects = true;
@@ -305,9 +319,53 @@
     restoreTo = here instanceof HTMLElement && here !== document.body ? here : null;
     query = '';
     active = 0;
+    aiAnswer = '';
+    aiNav = 'none';
+    aiLoading = false;
     void loadProjectsNow();
-    // focus after mount
-    requestAnimationFrame(() => inputEl?.focus());
+    // Focus has to land AFTER the native webview is parked (when the palette
+    // opens over the browser): parking is async IPC, so a single rAF was too
+    // early and typing went nowhere. window.focus() re-claims OS keyboard
+    // focus for the main webview, and the retries cover the parking round-trip.
+    const focusInput = () => {
+      try {
+        window.focus();
+      } catch {
+        /* ignore */
+      }
+      inputEl?.focus();
+      if (document.activeElement !== inputEl) {
+        setTimeout(focusInput, 80);
+      }
+    };
+    requestAnimationFrame(() => focusInput());
+    setTimeout(focusInput, 120);
+  }
+
+  /** Ask Gemini from the palette: answer + optional nav to a screen. */
+  async function askGemini(): Promise<void> {
+    if (aiLoading) return;
+    aiLoading = true;
+    aiAnswer = '';
+    aiError = '';
+    aiNav = 'none';
+    const r = await askAi(query, app.view);
+    aiLoading = false;
+    if (!r.answer) {
+      aiError = 'Gemini nahi mila — daemon check karo (Settings → Usage).';
+      return;
+    }
+    aiAnswer = r.answer;
+    aiNav = r.nav ?? 'none';
+  }
+
+  function runAiNav(): void {
+    if (!aiNav || aiNav === 'none') return;
+    const cmd = allCommands.find((c) => c.id === aiNav);
+    if (cmd) {
+      cmd.run();
+      close();
+    }
   }
 
   function close() {
@@ -369,6 +427,11 @@
     }
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (aiLoading) return;
+      if (filtered.length === 0 && query.trim()) {
+        void askGemini();
+        return;
+      }
       const cmd = filtered[active];
       if (cmd) cmd.run();
       return;
@@ -440,11 +503,46 @@
       </div>
 
       <div data-pal-scroll class="max-h-[52vh] overflow-y-auto overscroll-contain py-2">
-        {#if filtered.length === 0}
+        {#if aiLoading}
+          <div class="px-4 py-8 text-center text-[12px] text-nc-mut">Gemini soch raha hai…</div>
+        {:else if aiAnswer}
+          <div class="px-4 py-3 text-[13px] leading-relaxed text-nc-txt">
+            {aiAnswer}
+            {#if aiNav && aiNav !== 'none'}
+              <div class="mt-3">
+                <button
+                  type="button"
+                  onclick={runAiNav}
+                  class="pal-row flex w-full items-center gap-3 rounded-lg bg-nc-brand/15 px-3 py-2 text-left text-[13px] text-nc-txt transition-colors hover:bg-nc-brand/25"
+                >
+                  <span class="text-nc-brand">→</span>
+                  <span>{aiNav} kholo</span>
+                </button>
+              </div>
+            {/if}
+            <div class="mt-3 text-[11px] text-nc-mut-2">Esc se band karo, ya phir type karo.</div>
+          </div>
+        {:else if aiError}
+          <div class="px-4 py-8 text-center text-[12px] text-nc-red">{aiError}</div>
+        {:else if filtered.length === 0}
           <div class="px-4 py-8 text-center text-[12px] text-nc-mut">
-            Koi match nahi — try a different word.
+            Koi match nahi — Enter dabao, Gemini se poocho.
           </div>
         {:else}
+          {#if query.trim()}
+            <button
+              type="button"
+              onclick={() => void askGemini()}
+              class="pal-row flex w-full items-center gap-3 px-4 py-2 text-left text-[13px] transition-colors text-nc-mut hover:bg-nc-brand/10 hover:text-nc-txt"
+            >
+              <span class="text-nc-brand">✨</span>
+              <span class="min-w-0 flex-1 truncate">Ask Gemini: "{query}"</span>
+              <kbd
+                class="rounded border border-nc-line bg-nc-bg px-1.5 py-0.5 text-[10px] text-nc-mut"
+                >Enter</kbd
+              >
+            </button>
+          {/if}
           {#each filtered as cmd, i (cmd.id)}
             <button
               type="button"

@@ -42,10 +42,7 @@ export const isTauri = (): boolean =>
 
 /** Race a promise against a timeout; resolves to null if it does not settle
  *  in time. Used by every IPC helper that must never hang. */
-export const withTimeout = async <T>(
-  promise: Promise<T>,
-  ms: number
-): Promise<T | null> => {
+export const withTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T | null> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const guard = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);
