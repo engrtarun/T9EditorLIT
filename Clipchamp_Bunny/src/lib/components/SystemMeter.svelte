@@ -16,20 +16,24 @@
 
   const inTauri = isTauri();
 
-  /** Browser fallback: coarse, but honest about being coarse. */
+  /**
+   * Browser fallback. The browser cannot read system RAM, so it must not
+   * pretend to: mixing `navigator.deviceMemory` (8 GB) with the JS heap
+   * (27 MB) produced "27 /8G" and a 0.3% bar. Report the heap against its
+   * own limit instead, and the chip labels it "JS" rather than "RAM".
+   */
   async function browserMemory(): Promise<MemoryStats> {
-    const totalGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
-    const totalMb = Math.round(totalGb * 1024);
     const heap = (
       performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }
     ).memory;
     const usedMb = heap ? Math.round(heap.usedJSHeapSize / 1_048_576) : 0;
+    const limitMb = heap ? Math.round(heap.jsHeapSizeLimit / 1_048_576) : 0;
     return {
-      totalMb,
+      totalMb: limitMb,
       usedMb,
-      availableMb: Math.max(0, totalMb - usedMb),
+      availableMb: Math.max(0, limitMb - usedMb),
       appMb: usedMb,
-      usedPercent: totalMb ? (usedMb / totalMb) * 100 : 0
+      usedPercent: limitMb ? (usedMb / limitMb) * 100 : 0
     };
   }
 
@@ -111,11 +115,13 @@
 <button
   onclick={() => (open = !open)}
   class="mr-1 flex items-center gap-2 rounded-lg border border-nc-line bg-nc-panel-2 px-2.5 py-1 text-[11px] transition-colors hover:border-nc-brand/40"
-  title="RAM · this app · network — click for full PC details"
+  title={inTauri
+    ? 'RAM · this app · network — click for full PC details'
+    : 'JS heap · network — full PC details need the desktop app'}
 >
-  <!-- RAM -->
+  <!-- RAM (desktop) / JS heap (browser preview — the browser cannot read system RAM) -->
   <span class="flex items-center gap-1.5">
-    <span class="text-[9px] font-bold tracking-wider text-nc-mut">RAM</span>
+    <span class="text-[9px] font-bold tracking-wider text-nc-mut">{inTauri ? 'RAM' : 'JS'}</span>
     <span class="relative h-1.5 w-12 overflow-hidden rounded-full bg-nc-line">
       <span
         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500
@@ -124,21 +130,28 @@
       ></span>
     </span>
     <span class="font-mono text-nc-txt">
-      {(stats?.usedMb ?? 0) / 1024 >= 1
-        ? `${((stats?.usedMb ?? 0) / 1024).toFixed(1)}`
-        : `${stats?.usedMb ?? 0}`}
-      <span class="text-nc-mut-2">/{((stats?.totalMb ?? 0) / 1024).toFixed(0)}G</span>
+      {#if inTauri}
+        {(stats?.usedMb ?? 0) / 1024 >= 1
+          ? `${((stats?.usedMb ?? 0) / 1024).toFixed(1)}`
+          : `${stats?.usedMb ?? 0}`}
+        <span class="text-nc-mut-2">/{((stats?.totalMb ?? 0) / 1024).toFixed(0)}G</span>
+      {:else}
+        {stats?.usedMb ?? 0}
+        <span class="text-nc-mut-2">MB</span>
+      {/if}
     </span>
   </span>
 
-  <span class="h-3.5 w-px bg-nc-line"></span>
+  {#if inTauri}
+    <span class="h-3.5 w-px bg-nc-line"></span>
 
-  <!-- this app -->
-  <span class="flex items-center gap-1 font-mono" title="What T9 Editor LIT is costing right now">
-    <span class="h-2 w-1.5 rounded-sm bg-nc-brand"></span>
-    <span class="text-nc-brand">{stats?.appMb ?? 0}</span>
-    <span class="text-nc-mut-2">MB</span>
-  </span>
+    <!-- this app -->
+    <span class="flex items-center gap-1 font-mono" title="What T9 Editor LIT is costing right now">
+      <span class="h-2 w-1.5 rounded-sm bg-nc-brand"></span>
+      <span class="text-nc-brand">{stats?.appMb ?? 0}</span>
+      <span class="text-nc-mut-2">MB</span>
+    </span>
+  {/if}
 
   <span class="h-3.5 w-px bg-nc-line"></span>
 
@@ -296,7 +309,7 @@
       <p class="py-6 text-center text-[11px] text-nc-mut">
         {inTauri
           ? 'Reading…'
-          : 'PC details need the desktop app. In the browser only RAM is available.'}
+          : 'PC details need the desktop app. In the browser only the JS heap is available.'}
       </p>
     {/if}
   </div>
