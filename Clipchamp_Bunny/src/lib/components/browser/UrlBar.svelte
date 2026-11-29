@@ -199,7 +199,9 @@
       data-urlbar-input
       onfocus={() => (focused = true)}
       onblur={() => (focused = false)}
-      placeholder={tab ? tab.url : 'Search ya address likho…'}
+      placeholder={tab && tab.url && tab.url !== 'about:blank'
+        ? tab.url
+        : 'Search ya address likho…'}
       spellcheck="false"
       autocomplete="off"
       class="min-w-0 flex-1 bg-transparent text-[13px] leading-none text-nc-txt outline-none placeholder:text-nc-mut"

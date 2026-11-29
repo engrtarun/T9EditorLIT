@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
-   * The command palette — Ctrl+K / Cmd+K from anywhere in the app.
+   * The command palette — Alt+K from anywhere in the app (Ctrl+K belongs to
+   * the browser's address bar, Firefox's own search key).
    *
    * Research (2026): command palettes are the single most-expected power-user
    * affordance in a SaaS product with more than a handful of features. A menu
@@ -8,8 +9,10 @@
    * keystroke here, plus the user's recent projects, so nothing is more than
    * three keystrokes away.
    *
-   * It is a real focus trap: Esc closes, ↑/↓ move, Enter runs, and the input
-   * keeps focus the whole time. Reduced Motion drops the entrance animation.
+   * It is a real focus trap: Esc closes, ↑/↓ move, Enter runs, Tab cycles
+   * inside the dialog and never reaches the page behind it, a wheel over the
+   * backdrop does not scroll the page, and closing puts focus back on the
+   * control that opened it. Reduced Motion drops the entrance animation.
    */
   import { app } from '../stores/app.svelte';
   import { layout } from '../stores/layout.svelte';
@@ -21,6 +24,7 @@
   import { downloads } from '../stores/downloads.svelte';
   import { defaultDbPath, loadProjects } from '../ipc';
   import type { RustProject } from '../ipc';
+  import { tabTarget } from '../focus-trap';
   import { fly, fade } from 'svelte/transition';
   import { backOut, cubicOut } from 'svelte/easing';
 
@@ -35,6 +39,9 @@
   let query = $state('');
   let active = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
+  let panelEl = $state<HTMLElement | null>(null);
+  /** Where focus was before the palette opened — restored when it closes. */
+  let restoreTo: HTMLElement | null = null;
   let projects = $state<RustProject[]>([]);
   let loadingProjects = $state(false);
 
@@ -142,6 +149,9 @@
       hint: 'Ctrl+J',
       group: 'Browser',
       run: () => {
+        // The panel lives inside BrowserView, so the browser has to be on
+        // screen before opening it — same rule as Browsing history above.
+        app.openBrowser(app.view);
         downloads.open = true;
         close();
       }
@@ -224,6 +234,7 @@
       hint: 'Download',
       group: 'Downloads',
       run: () => {
+        app.openBrowser(app.view);
         downloads.open = true;
         close();
       }
@@ -288,6 +299,10 @@
   }
 
   function open() {
+    // Remember the trigger: a modal that drops focus on <body> when it closes
+    // makes the keyboard user start over from the top of the page.
+    const here = typeof document === 'undefined' ? null : document.activeElement;
+    restoreTo = here instanceof HTMLElement && here !== document.body ? here : null;
     query = '';
     active = 0;
     void loadProjectsNow();
@@ -297,14 +312,51 @@
 
   function close() {
     layout.commandPaletteOpen = false;
+    const back = restoreTo;
+    restoreTo = null;
+    if (back && back.isConnected) requestAnimationFrame(() => back.focus());
   }
 
-  function onKey(e: KeyboardEvent) {
+  /** Every focusable node inside the palette, in tab order. */
+  function focusables(): HTMLElement[] {
+    const root = panelEl;
+    if (!root) return [];
+    return Array.from(
+      root.querySelectorAll<HTMLElement>('input, button, [href], [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
+  }
+
+  /**
+   * Dialog-level keys. Escape works from anywhere inside (not only the
+   * input), and Tab wraps at the edges — the trap the header promised.
+   */
+  function onDialogKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
       return;
     }
+    if (e.key !== 'Tab') return;
+    const nodes = focusables();
+    if (nodes.length === 0) return;
+    const here = document.activeElement as HTMLElement | null;
+    const target = tabTarget({
+      shift: e.shiftKey,
+      atFirst: here === nodes[0],
+      atLast: here === nodes[nodes.length - 1],
+      inside: !!here && !!panelEl?.contains(here)
+    });
+    if (target === 'native') return;
+    e.preventDefault();
+    (target === 'first' ? nodes[0] : nodes[nodes.length - 1]).focus();
+  }
+
+  /** A wheel over the backdrop must not scroll the page behind the palette. */
+  function onBackdropWheel(e: WheelEvent) {
+    if (!(e.target as HTMLElement | null)?.closest('[data-pal-scroll]')) e.preventDefault();
+  }
+
+  function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       active = Math.min(filtered.length - 1, active + 1);
@@ -340,6 +392,8 @@
     class="fixed inset-0 z-[420] flex items-start justify-center bg-black/55 backdrop-blur-sm pt-[14vh]"
     transition:fade={{ duration: reduceMotion ? 1 : 140 }}
     tabindex="-1"
+    onkeydown={onDialogKey}
+    onwheel={onBackdropWheel}
     onclick={(e) => {
       if (e.target === e.currentTarget) close();
     }}
@@ -348,6 +402,7 @@
     aria-label="Command palette"
   >
     <div
+      bind:this={panelEl}
       class="w-full max-w-xl overflow-hidden rounded-2xl border border-nc-line bg-nc-panel shadow-[0_30px_80px_rgba(0,0,0,.6)]"
       transition:fly={{
         y: reduceMotion ? 0 : -12,
@@ -384,7 +439,7 @@
         >
       </div>
 
-      <div class="max-h-[52vh] overflow-y-auto py-2">
+      <div data-pal-scroll class="max-h-[52vh] overflow-y-auto overscroll-contain py-2">
         {#if filtered.length === 0}
           <div class="px-4 py-8 text-center text-[12px] text-nc-mut">
             Koi match nahi — try a different word.

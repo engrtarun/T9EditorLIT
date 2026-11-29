@@ -120,11 +120,9 @@ export const BINDINGS: Entry[] = [
   B('reload', ['ctrl+f5', 'ctrl+shift+r'], true), // force reload (same nudge, force anyway)
   B('stopLoading', ['escape']),
   B('goHome', ['alt+home']),
-  // Alt+K is the user's own chord: Ctrl+K is the app-wide command palette, so
-  // the address-bar search needed a key that does not fight it. Ctrl+L / Alt+D
-  // stay (Firefox's own two), Alt+K sits beside them.
-  // Firefox uses Ctrl+K for the search/address bar. Alt+K is the app-wide
-  // command palette, so it must never be consumed here.
+  // Firefox uses Ctrl+K for the search/address bar. The app-wide command
+  // palette moved to Alt+K for exactly that reason, so Ctrl+K can stay
+  // Firefox's own key here without fighting it. Ctrl+L / Alt+D sit beside it.
   B('focusUrlbar', ['ctrl+l', 'alt+d', 'ctrl+k', 'ctrl+e', 'f6'], true),
   // ── page & panels ───────────────────────────────────────────────────────
   B('downloads', ['ctrl+j', 'ctrl+shift+y'], true),

@@ -120,8 +120,8 @@
           <p class="mb-3 text-[10px] text-nc-mut-2">
             Ye keys sirf browser view me chalti hain — editor apni keymap ke saath alag rehta hai.
             <span class="text-nc-txt/80">
-              Ctrl + K har jagah Command Palette kholta hai (browser me bhi) — address bar ke liye
-              Ctrl + L ya Alt + D dabao.
+              Alt + K har jagah Command Palette kholta hai (Home, Studio aur browser me bhi).
+              Browser me Ctrl + K address bar focus karta hai — Ctrl + L ya Alt + D bhi.
             </span>
             Swipe ← →, header ka + aur &lt;- Studio neeche alag se listed hain. (Ctrl + Shift + Del jaisi
             destructive keys yahan listed hain — panel ke andar bhi kaam karti hain.)

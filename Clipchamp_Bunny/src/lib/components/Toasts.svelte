@@ -51,9 +51,13 @@
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 
-  /* Hover or keyboard focus holds the toast: the reader sets the pace, not the
-     clock. The bar freezes through the same CSS `animation-play-state`, so the
-     two never disagree about how long is left. */
+  /* Hover holds the toast: the reader sets the pace, not the clock. The
+     container is pointer-events-none so a toast never blocks the app; the
+     pill turns pointer events back on (CSS inherits the none, which is why
+     the old markup never received a single hover). The bar freezes through
+     the same CSS `animation-play-state`, so the two never disagree about how
+     long is left. Focus inside the pill (a future action button) holds it
+     too — the live region already reads the text out for keyboard users. */
   function hold(id: number) {
     toast.pause(id);
   }
@@ -70,10 +74,9 @@
 >
   {#each toast.items as t (t.id)}
     <div
-      class="group relative overflow-hidden rounded-full border pl-2.5 pr-4 py-1.5
-             text-[12px] font-medium shadow-[0_8px_30px_rgba(0,0,0,.45)] backdrop-blur-md {STYLE[
-        t.kind
-      ]}"
+      class="group pointer-events-auto relative max-w-[min(92vw,520px)] overflow-hidden rounded-full
+             border py-1.5 pr-4 pl-2.5 text-[12px] font-medium
+             shadow-[0_8px_30px_rgba(0,0,0,.45)] backdrop-blur-md {STYLE[t.kind]}"
       role="presentation"
       onpointerenter={() => hold(t.id)}
       onpointerleave={() => release(t.id)}
@@ -109,7 +112,7 @@
             <path d={ICON[t.kind]} />
           </svg>
         </span>
-        <span>{t.text}</span>
+        <span class="min-w-0 break-words">{t.text}</span>
       </span>
 
       <!-- the drain: one bar, full width at birth, empty when it leaves -->
