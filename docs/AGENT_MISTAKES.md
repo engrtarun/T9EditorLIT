@@ -1,0 +1,132 @@
+# Agent Mistake Ledger — T9EditorLIT
+
+> **Purpose:** agents do not hide mistakes. Every bug that cost us time is written
+> down here — root cause, how it was found, the fix, and the rule that stops it
+> from coming back — so the next agent (or the same one, next week) learns from
+> it instead of repeating it. "Sharmaane nahi, sikhna hai."
+>
+> **Canonical file.** Read it before touching a risky area. Append to it the
+> moment you fix a bug, in the **same commit** as the fix (same rule as
+> `whatsnew.pending.json` — no silent fixes).
+>
+> **Companion:** `.opencode/skill/agent-mistake-ledger/SKILL.md` (how to read/write)
+> and `Clipchamp_Bunny/src/lib/ui-invariants.test.ts` (guard tests that encode the
+> prevention rules so a regression fails `npm run test`).
+
+---
+
+## How to use (for agents)
+
+1. **Before work** on a non-trivial change: `grep` this file and `ui-invariants.test.ts`
+   for the area you are touching (e.g. `CommandPalette`, `effect`, `browser shim`).
+   If a lesson exists, follow its prevention rule.
+2. **After a bug**: add an entry using the template below, in the same commit as
+   the fix. Do not skip "how it was found" — that is the part that teaches.
+3. **If a prevention rule can be checked by code**, add a guard test in
+   `ui-invariants.test.ts` (source-level, like the existing ones). A rule that is
+   only prose rots; a rule that is a test stays true.
+4. Never delete an entry. If a lesson turns out wrong, mark it `SUPERSEDED by M-XXX`
+   and explain why — the history of being wrong is itself a lesson.
+
+---
+
+## Entry template
+
+```markdown
+## M-NNN — <short title>
+
+- **Date:** YYYY-MM-DD
+- **Agent:** <provider/model or session>
+- **Area:** <file(s)>
+- **Symptom:** what the user saw / what broke
+- **Root cause:** the actual why (not the surface symptom)
+- **How it was found:** the probe/bisect/log that pinned it (so the next agent can reproduce)
+- **Fix:** what changed (commit hash)
+- **Prevention rule:** the one-line rule to follow next time
+- **Guard test:** name of the test in ui-invariants.test.ts (or "none yet — add one")
+- **Status:** OPEN | FIXED (commit) | SUPERSEDED by M-XXX
+```
+
+---
+
+## Entries
+
+### M-001 — CommandPalette `$effect` called `open()` tracked, freezing the renderer and wiping typed text
+
+- **Date:** 2026-11-29
+- **Agent:** opencode/beam-free
+- **Area:** `Clipchamp_Bunny/src/lib/components/CommandPalette.svelte`
+- **Symptom:** Alt+K looked dead. In the dev build the page went blank and CDP
+  calls timed out; in the installed build the palette opened but every typed
+  letter vanished. "Dono jagah try kiya" (Home + browser page) — both paths hit
+  the same component.
+- **Root cause:** the effect `if (layout.commandPaletteOpen) open();` ran `open()`
+  *tracked*. `open()` called `loadProjectsNow()`, which synchronously read
+  `loadingProjects` and then wrote it (`true` … `false` after the await). That
+  made the effect depend on `loadingProjects`, so every completion of
+  `loadProjectsNow()` re-fired the effect, which called `open()` again, which
+  reset `query = ''` and `active = 0` mid-typing — and in the browser (where
+  `invoke` fails synchronously) the whole thing spun in one microtask until the
+  main thread died (`flush_queued_effects` loop, 15.7s CPU).
+- **How it was found:** `freeze-probe.mjs` (writing `commandPaletteOpen=true`
+  alone froze); `bisect.mjs` (disabling `loadProjectsNow()` inside `open()`
+  stopped the freeze); `bisect2.mjs` confirmed the write alone was enough;
+  `stack2.mjs` (`Debugger.pause`) captured `loadProjectsNow` → Svelte
+  `flush_queued_effects`. The bug shipped in `e7ead47` too — `git show` proved
+  the same two lines existed in the installed build.
+- **Fix:** wrap the call in `untrack(() => open())` so the effect depends only
+  on `commandPaletteOpen`. Added `import { untrack } from 'svelte'`.
+  Commit: (this build).
+- **Prevention rule:** any `$effect` that calls a function touching its own
+  reactive state must wrap that call in `untrack()`; the effect's dependency
+  list must be the trigger only, never the side-effect's internals.
+- **Guard test:** `command palette open effect uses untrack` in
+  `ui-invariants.test.ts`.
+- **Status:** FIXED
+
+### M-002 — PowerShell `>` redirect wrote UTF-16 into `whatsnew.pending.json`
+
+- **Date:** 2026-11-29
+- **Agent:** opencode/beam-free
+- **Area:** `Clipchamp_Bunny/whatsnew.pending.json` (deploy gate
+  `sarkari_deploy/sarkariKaam.ps1` → `Get-SarkariReleaseNotes`)
+- **Symptom:** a deploy failed with "stale notes NOT stamped" / JSON parse
+  errors even though the file looked fine in the editor.
+- **Root cause:** `>` in PowerShell writes UTF-16 (with BOM), which
+  `ConvertFrom-Json` / the gate did not accept; the file was saved in the wrong
+  encoding.
+- **How it was found:** deploy ledger showed `FAILED` with the gate message;
+  opening the file in a hex editor showed the BOM.
+- **Fix:** rewrite the file with an editor tool (UTF-8, no BOM), never redirect
+  into it.
+- **Prevention rule:** never use shell redirection (`>`) to write JSON/text in
+  this repo; use the write/edit tool or `Out-File -Encoding utf8`.
+- **Guard test:** none yet — add a pre-deploy encoding check if this recurs.
+- **Status:** FIXED
+
+### M-003 — Alt+K freeze was invisible because the in-app browser tab froze too
+
+- **Date:** 2026-11-29
+- **Agent:** opencode/beam-free
+- **Area:** dev server / `localhost:5174` browser preview
+- **Symptom:** the in-app browser tab on localhost:5174 went blank during
+  diagnosis, making it look like the dev server was broken.
+- **Root cause:** same as M-001 — the effect loop ran on every render of the
+  palette, including the dev preview, and pegged the main thread.
+- **How it was found:** only reproduced once the fix from M-001 landed and the
+  page rendered again; headless Edge CDP probe (not the in-app tab) was the
+  reliable reproduction.
+- **Fix:** M-001.
+- **Prevention rule:** for freeze diagnosis, use a headless Edge CDP probe
+  (`msedge.exe --headless=new --remote-debugging-port=...`), not the in-app
+  browser tab; the tab shares the renderer you are trying to measure.
+- **Guard test:** none (process rule).
+- **Status:** FIXED (via M-001)
+
+---
+
+## Open items
+
+- Add a guard test for M-002 (encoding) if it recurs.
+- Decide whether the ledger should also be machine-readable (JSON) for a
+  future automated check. For now, prose + guard tests is the contract.

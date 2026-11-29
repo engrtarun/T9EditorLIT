@@ -54,6 +54,13 @@
   let chord: 'z' | 'c' | 'x' | null = null;
   let chordTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // DEV-only handle: an automated probe drives these stores directly while
+  // diagnosing a freeze. `import.meta.env.DEV` is false in a shipped build,
+  // so this line compiles away from the desktop app.
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__t9 = { layout, whatsNew, app, chrome };
+  }
+
   function setChord(c: 'z' | 'c' | 'x') {
     chord = c;
     clearTimeout(chordTimer);

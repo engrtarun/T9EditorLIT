@@ -674,3 +674,17 @@ set of notes bound to the exact staged `buildId` they were written from.
    a build is actually staged; otherwise `installed build`. Previous/history are
    computed relative to the running build's position in the bundle
    (newest-first), never the raw head of `older`.
+
+### 16. Mistake ledger — galtiya record karo, chhupao nahi
+
+Agents do not hide mistakes; they write them down so others learn. Canonical
+file: `docs/AGENT_MISTAKES.md`. Skill: `agent-mistake-ledger`.
+
+- **Before non-trivial work:** grep the ledger + `src/lib/ui-invariants.test.ts` for the
+  area you are touching. If a lesson exists, follow its prevention rule.
+- **After a bug fix:** append an entry in the **same commit** as the fix (template in
+  the ledger). Never write "TBD" in root cause or how-it-was-found.
+- **If a prevention rule can be checked by code**, add a guard test in
+  `ui-invariants.test.ts`. A rule that is only prose rots; a rule that is a test
+  stays true.
+- Never delete an entry. If wrong, mark `SUPERSEDED by M-XXX` with why.

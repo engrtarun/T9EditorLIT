@@ -26,6 +26,7 @@
   import type { RustProject } from '../ipc';
   import { tabTarget } from '../focus-trap';
   import { fly, fade } from 'svelte/transition';
+  import { untrack } from 'svelte';
   import { backOut, cubicOut } from 'svelte/easing';
 
   interface Cmd {
@@ -448,7 +449,14 @@
   });
 
   $effect(() => {
-    if (layout.commandPaletteOpen) open();
+    const shouldOpen = layout.commandPaletteOpen;
+    // open() reads/writes its own reactive state (loadingProjects, query,
+    // active...). Running it tracked made THIS effect depend on every one of
+    // them: each loadProjectsNow() completion re-fired the effect, which
+    // called open() again, which reset query='' mid-typing — and in the
+    // browser (sync invoke failure) it spun until the main thread died.
+    // Dependency must be commandPaletteOpen and nothing else.
+    if (shouldOpen) untrack(() => open());
   });
 </script>
 

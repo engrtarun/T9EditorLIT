@@ -199,3 +199,13 @@ test("What's New prefers the notes the deploy stamped for this build", () => {
     'stamp wins, bundle is fallback'
   );
 });
+
+// M-001: the open-effect must not call open() tracked, or the renderer freezes.
+test('command palette open effect uses untrack around open()', () => {
+  assert.match(
+    palette,
+    /untrack\(\(\) => open\(\)\)/,
+    'open() reads/writes its own reactive state; running it tracked re-fires this effect'
+  );
+  assert.match(palette, /import \{ untrack \} from 'svelte'/, 'untrack must be imported');
+});
