@@ -108,18 +108,11 @@
       aria-hidden="true"
     >
       {#if service === 'gemini'}
-        <!-- a four-point spark: Gemini's mark, drawn not imported -->
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="text-nc-brand">
-          <path
-            d="M12 2c.4 4.6 3.4 7.6 8 8-4.6.4-7.6 3.4-8 8-.4-4.6-3.4-7.6-8-8 4.6-.4 7.6-3.4 8-8Z"
-            fill="currentColor"
-          />
-        </svg>
+        <!-- Gemini's own mark (public/assets/gemini-logo.png) — the logo, not a stand-in -->
+        <img src="/assets/gemini-logo.png" alt="" width="18" height="18" class="rounded-[3px]" />
       {:else}
-        <!-- Groq: a bolt, for speed -->
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="text-nc-brand">
-          <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="currentColor" />
-        </svg>
+        <!-- Groq's mark -->
+        <img src="/assets/groq-logo.png" alt="" width="18" height="18" class="rounded-[3px]" />
       {/if}
     </span>
 

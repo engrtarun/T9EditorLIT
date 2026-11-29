@@ -1,35 +1,25 @@
 {
-  "headline": "Update notes ab guarantee ke saath - aur naya UI, Hinglish",
+  "headline": "Alt+K ab typing leta hai aur Gemini se help milta hai",
   "items": [
     {
-      "title": "Har update ke saath docs ka guarantee",
-      "detail": "Deploy ab notes ke bina fail hota hai. whatsnew.pending.json agar us commit me change nahi hua jisse build bana, ya invalid/empty hua, to deploy install se pehle hi abort hota hai - update button bina docs ke kabhi nahi aata. Emergency deploy me bhi notes mandatory hain.",
-      "reason": "Pehle notes nahi milne par deploy warning print karke marker likh leta tha, isliye update button dikh jata tha par docs gayab rehte the. Ab notes preflight gate hai, install se pehle."
+      "title": "Alt+K pe ab type ho sakta hai",
+      "detail": "Browser view me palette khulta tha lekin native webview OS keyboard focus hold kar leta tha, isliye keys kahi nahi jaate the. Ab window.focus() + retry focus lagta hai, parking ke baad input focus hota hai aur typing kaam karta hai.",
+      "reason": "Palette ka focus rAF me hota tha jo webview parking (async IPC) se pehle fire hota tha — OS focus main webview pe wapas nahi aata tha, isliye typing dead lagta tha."
     },
     {
-      "title": "Release notes skill - agents Hinglish me likhte hain",
-      "detail": "Repo me t9-release-notes skill add hui. Koi bhi agent update ship kare to yeh skill use karke whatsnew.pending.json me Hinglish notes likhta hai - title/detail/reason rules, no fakeness (sirf diff me jo aaya usi ka claim). AGENTS.md section 15 is skill ko point karta hai.",
-      "reason": "Notes Hinglish me likhne ka ek consistent style nahi tha - kabhi English, kabhi mixed, kabhi lamba. Skill se har agent same format me likhega, isliye padhte hue boring nahi hoga."
+      "title": "Alt+K me ab Gemini help (Ask Gemini) hai",
+      "detail": "Palette me ek 'Ask Gemini' row hai: type karo aur Enter dabao, Gemini Hinglish me answer deta hai. Agar answer me navigation ho (settings, home, trash, browser, export, editor, shortcuts) to ek chip dikhta hai jo us screen par le jaata hai.",
+      "reason": "User ko app me navigation aur help ke liye ek jagah chahiye tha — menu hunt karne ki jagah Alt+K se direct Gemini se pooch sakte hain, aur Gemini khud sahi page par le jaata hai."
     },
     {
-      "title": "What's New sheet ka naya look",
-      "detail": "Header me verified pill aur build chips, item cards me number badge, reason ek 'Kyun:' left-border note ke roop me, aur identity row ab 'staged build' sirf tab jab genuinely staged ho. Pehle har install par 'staged build' label dikhta tha.",
-      "reason": "Docs ka UI purana aur flat tha; user ne khud bola ki docs UI aacha nahi hai. Chips + numbered cards se scan karna fast ho gaya."
+      "title": "Daemon me naya /v1/ask endpoint (Gemini)",
+      "detail": "t9cloud daemon ab POST /v1/ask handle karta hai: question + current screen context Gemini ko jaata hai, JSON answer + nav target wapas aata hai. Gemini key na ho to 503 with clear message. Frontend ipc.askAi is endpoint ko 15s timeout ke saath call karta hai.",
+      "reason": "Frontend direct Gemini call nahi kar sakta (API key daemon me hai, security). Isliye daemon side pe ek thin endpoint add kiya jo GenerateText reuse karta hai, bina naya client banaye."
     },
     {
-      "title": "Pichla update aur history ab sahi build ke relative hain",
-      "detail": "Pehle 'Pichle update me kya aaya' section older running build par naya release dikhata tha. Ab release list newest-first hai aur 'previous' sirf running build se strictly purane release ko dikhata hai. History bhi wahi se teen tak hoti hai.",
-      "reason": "Bundle newest-first order ko ignore karke older[0] lena bug tha - user older build chalata to uske 'pichle update' me future release aa jata tha."
-    },
-    {
-      "title": "Version ab asli tauri.conf.json se aata hai",
-      "detail": "build.json me version '0.1.0' hardcoded tha jabki tauri.conf.json '0.2.0' bola. Ab deploy sarkariKaam.ps1 version tauri.conf.json se padhta hai, isliye sheet pe sahi version dikhta hai.",
-      "reason": "Hardcoded value config se drift kar gaya tha; user sheet par v0.1.0 dekh raha tha jo kabhi ship hi nahi hua."
-    },
-    {
-      "title": "Command palette me ab type ho sakta hai",
-      "detail": "Alt+K se palette khulta tha lekin type karne par letter gayab ho jata tha - focus retry loop (window.focus + input.focus) typing ke dauran bhi chalta tha, jo caret reset kar deta tha. Ab retry sirf tab chalta hai jab input focus nahi hai, aur per-keystroke state writes kam ho gaye.",
-      "reason": "Open() me focusInput 120ms baad bhi unconditionally chalta tha; user ne 'a' type kiya aur wo gayab ho gaya. Guard (document.activeElement === inputEl) se typing safe ho gaya."
+      "title": "Gemini, Groq aur ElevenLabs ke asli logos",
+      "detail": "Jahan bhi ye teen service dikhti hain - API key cards, Usage dialog, Cloud menu, ElevenLabs key pool, AI analysis panel aur palette ki Ask Gemini row - ab unke official brand marks hain (public/assets me gemini-logo.png, groq-logo.png, elevenlabs-logo.png). Pehle jagah-jagah hand-drawn spark aur bolt the.",
+      "reason": "Hand-drawn stand-in brands jaisa lagta tha. Official PNGs lagane se pehchan turant hoti hai ki kaun sa engine kahan use ho raha hai."
     }
   ]
 }

@@ -225,6 +225,13 @@
                  the pool's quota is per free account, not one global number. -->
             <div class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
               <div class="flex items-center gap-2">
+                <img
+                  src="/assets/elevenlabs-logo.png"
+                  alt=""
+                  width="16"
+                  height="16"
+                  class="rounded-[4px]"
+                />
                 <span class="text-[13px] font-semibold text-nc-txt">ElevenLabs</span>
                 <span class="text-[11px] text-nc-green">{i18n.t('usage.primary')}</span>
                 <span class="ml-auto text-[11px] text-nc-mut-2 tabular-nums">
@@ -303,6 +310,13 @@
             <!-- Groq: measured, not published -->
             <div class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
               <div class="flex items-center gap-2">
+                <img
+                  src="/assets/groq-logo.png"
+                  alt=""
+                  width="16"
+                  height="16"
+                  class="rounded-[3px]"
+                />
                 <span class="text-[13px] font-semibold text-nc-txt">Groq</span>
                 <span class="text-[11px] text-nc-green">{i18n.t('usage.live')}</span>
               </div>
@@ -369,6 +383,13 @@
             <!-- Gemini: measured usage, no published headers -->
             <div class="rounded-xl border border-nc-line bg-nc-panel-2/60 p-4">
               <div class="flex items-center gap-2">
+                <img
+                  src="/assets/gemini-logo.png"
+                  alt=""
+                  width="16"
+                  height="16"
+                  class="rounded-[3px]"
+                />
                 <span class="text-[13px] font-semibold text-nc-txt">Gemini</span>
                 <span class="text-[11px] text-nc-gold">{i18n.t('usage.notPublished')}</span>
               </div>

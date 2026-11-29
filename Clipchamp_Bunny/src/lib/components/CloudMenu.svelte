@@ -79,6 +79,12 @@
     groq: 'bolt',
     local: 'disk'
   };
+
+  /** Providers with a real brand mark in public/assets — the logo, not a stand-in. */
+  const logoOf: Partial<Record<ProviderId, string>> = {
+    gemini: '/assets/gemini-logo.png',
+    groq: '/assets/groq-logo.png'
+  };
 </script>
 
 <svelte:window
@@ -133,7 +139,17 @@
         onclick={() => pick(p.id)}
         class="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left transition-colors hover:bg-nc-panel-2"
       >
-        <span class="mt-0.5 shrink-0 text-nc-mut"><MenuIcon name={iconOf[p.id]} /></span>
+        {#if logoOf[p.id]}
+          <img
+            src={logoOf[p.id]}
+            alt=""
+            width="15"
+            height="15"
+            class="mt-0.5 shrink-0 rounded-[3px]"
+          />
+        {:else}
+          <span class="mt-0.5 shrink-0 text-nc-mut"><MenuIcon name={iconOf[p.id]} /></span>
+        {/if}
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-1.5">
             <span class="text-[13px] font-medium">{p.label}</span>

@@ -162,12 +162,7 @@
       class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-nc-line bg-nc-panel-2"
       aria-hidden="true"
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="text-nc-brand">
-        <path
-          d="M12 2c.4 4.6 3.4 7.6 8 8-4.6.4-7.6 3.4-8 8-.4-4.6-3.4-7.6-8-8 4.6-.4 7.6-3.4 8-8Z"
-          fill="currentColor"
-        />
-      </svg>
+      <img src="/assets/gemini-logo.png" alt="" width="18" height="18" class="rounded-[4px]" />
     </span>
     <div class="min-w-0 flex-1">
       <h2 class="text-[13px] font-semibold text-nc-txt">Gemini analysis</h2>

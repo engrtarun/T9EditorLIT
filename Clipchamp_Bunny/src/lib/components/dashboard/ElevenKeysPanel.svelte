@@ -227,19 +227,8 @@
       class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-nc-line bg-nc-panel-2"
       aria-hidden="true"
     >
-      <!-- a waveform: the primary transcriber, drawn not imported -->
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        class="text-nc-brand"
-      >
-        <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
-      </svg>
+      <!-- ElevenLabs' own mark (public/assets/elevenlabs-logo.png) -->
+      <img src="/assets/elevenlabs-logo.png" alt="" width="18" height="18" class="rounded-[4px]" />
     </span>
 
     <h3 class="min-w-0 flex-1 truncate text-[14px] font-semibold text-nc-txt">
