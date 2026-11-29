@@ -40,6 +40,23 @@ import type {
 export const isTauri = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+/** Race a promise against a timeout; resolves to null if it does not settle
+ *  in time. Used by every IPC helper that must never hang. */
+export const withTimeout = async <T>(
+  promise: Promise<T>,
+  ms: number
+): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const guard = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([promise, guard]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /** Turn a filesystem path into a URL the webview can stream from. */
 export function assetUrl(path: string): string {
   return isTauri() ? convertFileSrc(path) : path;
@@ -1866,4 +1883,29 @@ export function browserClearBrowsingData(id: string): Promise<void> {
   return invoke<void>('plugin:webview|clear_all_browsing_data', { label: tabLabel(id) }).catch(
     () => {}
   );
+}
+
+/** Command-palette "Ask Gemini" helper. Returns the model's answer and a
+ *  navigation target (one of the palette's command ids, or "none"). */
+export async function askAi(
+  question: string,
+  app?: string
+): Promise<{ answer: string; nav: string }> {
+  try {
+    const res = await withTimeout(
+      fetch('http://127.0.0.1:7878/v1/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, app })
+      }),
+      15000
+    );
+    if (res?.ok) {
+      const data = (await res.json()) as { answer?: string; nav?: string };
+      return { answer: data.answer ?? '', nav: data.nav ?? 'none' };
+    }
+    return { answer: '', nav: 'none' };
+  } catch {
+    return { answer: '', nav: 'none' };
+  }
 }
