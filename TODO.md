@@ -77,12 +77,12 @@ numbers only count once they change the film.
 
 ## 🔴 High Priority
 
-- [ ] verify:fast + release notes + CI deploy to desktop (added: 2026-12-01)
-- [ ] 10x download speed: multi-connection tuning in Go daemon (added: 2026-12-01)
-- [ ] DownloadsPanel: port plexo download animation (quality + reduced-motion) (added: 2026-12-01)
-- [ ] Plexo reference: submodule setup + animation research (added: 2026-12-01)
-- [ ] Speed boost PS1 + daemon kick endpoint (added: 2026-11-23)
-- [ ] Copy download link + redownload in panel (added: 2026-11-23)
+- [x] verify:fast + release notes + CI deploy to desktop (done: 2026-12-01, build 7addd32 live)
+- [x] 10x download speed: multi-connection tuning in Go daemon (done: 2026-12-01 — 512 KiB buffer, 4 MiB TCP window, HTTP/1.1 autotune shipped; honest "10x" still unmeasured)
+- [x] DownloadsPanel: port plexo download animation (quality + reduced-motion) (done: 2026-12-01)
+- [x] Plexo reference: submodule setup + animation research (done: 2026-12-01, modules/plexo @ 0b86955)
+- [x] Speed boost PS1 + daemon kick endpoint (done: 2026-12-01, shipped in 7addd32)
+- [x] Copy download link + redownload in panel (done: 2026-12-01, shipped in 7addd32)
 - [ ] Keep downloads alive through Windows sleep (added: 2026-11-23)
 - [ ] Fix What's New stale/old notes after update (added: 2026-11-23)
 - [ ] Remux proxy is a full copy of the source (2.92 GB for a 3.5 GB episode) - add a size cap or eviction so N episodes do not double disk use (added: 2026-11-22)
