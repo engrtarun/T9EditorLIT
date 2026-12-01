@@ -185,6 +185,44 @@
     await downloads.removeHistory(h.id, false);
     toast.push('info', `${h.filename} ke adhoore bytes disk se delete ho gaye`);
   }
+
+  /**
+   * The URL is the only thing that can revive a dead link: Cancel deletes the
+   * `.part` and forgets the daemon row, so the history entry is the last place
+   * the exact signed URL survives. Copying it lets the user open it in a
+   * browser or re-add it after refreshing the page that produced it.
+   */
+  async function copyLink(url: string): Promise<void> {
+    if (!url) {
+      toast.push('warn', 'Is row ke paas URL nahi hai');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.push('info', 'Download link copy ho gaya', 4000);
+    } catch {
+      toast.push('warn', 'Clipboard tak access nahi mila - link select karke copy karo');
+    }
+  }
+
+  /**
+   * Start the same URL again. Only offered on rows that never finished: a
+   * `done` row still held by the daemon answers Start with itself (a no-op),
+   * and the file already exists, so "redownload" there would be a button that
+   * does nothing.
+   */
+  async function redownload(h: DownloadHistoryEntry): Promise<void> {
+    if (!h.url) {
+      toast.push('warn', 'Is row ke paas URL nahi hai');
+      return;
+    }
+    try {
+      await downloads.start(h.url);
+      toast.push('info', `${h.filename} dobara queue me hai`, 4000);
+    } catch (e) {
+      toast.push('warn', e instanceof Error ? e.message : String(e));
+    }
+  }
 </script>
 
 {#if downloads.open}
@@ -358,7 +396,7 @@
                 >
                   {item.filename}
                 </button>
-                <span class="shrink-0 text-[11px] text-nc-mut">
+                <span class="t9-dl-rise shrink-0 text-[11px] text-nc-mut tabular-nums">
                   {#if item.status === 'running'}
                     {#if item.phase === 'resuming'}
                       <span
@@ -394,12 +432,14 @@
                 <div class="mt-1 flex items-center gap-2">
                   <div class="h-1 flex-1 overflow-hidden rounded-full bg-nc-line">
                     <div
-                      class="h-full rounded-full transition-[width] duration-300 {item.status ===
+                      class="h-full rounded-full transition-[width] duration-200 ease-out {item.status ===
                       'paused'
                         ? 'bg-nc-mut'
                         : item.status === 'error'
                           ? 'bg-nc-red/70'
-                          : 'bg-nc-brand'}"
+                          : 'bg-nc-brand'} {item.status === 'running'
+                        ? 't9-dl-fill t9-dl-glow'
+                        : ''}"
                       style="width: {pct(item)}%"
                     ></div>
                   </div>
@@ -407,7 +447,10 @@
                   <span class="shrink-0 text-[10px] text-nc-mut/80">
                     {fmtSize(item.receivedBytes)} / {fmtSize(item.totalBytes)}
                     {#if item.segments > 1}
-                      <span class="rounded bg-nc-brand/20 px-1 text-nc-brand">×{item.segments}</span
+                      <span
+                        class="rounded bg-nc-brand/20 px-1 text-nc-brand {item.status === 'running'
+                          ? 't9-dl-glow'
+                          : ''}">×{item.segments}</span
                       >
                     {/if}
                     {#if (item.rereadBytes ?? 0) > 0}
@@ -544,6 +587,26 @@
                   </svg>
                 </button>
               {/if}
+              <button
+                type="button"
+                onclick={() => void copyLink(item.url)}
+                class="grid h-6 w-6 place-items-center rounded text-nc-mut hover:bg-nc-panel-2 hover:text-nc-txt"
+                title="Download link copy karo"
+                aria-label="Copy download link"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                >
+                  <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+                  <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+                </svg>
+              </button>
               {#if item.status === 'running'}
                 <button
                   type="button"
@@ -841,6 +904,52 @@
                     </div>
                   {/if}
                 </div>
+                {#if h.url}
+                  <button
+                    type="button"
+                    onclick={() => void copyLink(h.url)}
+                    class="grid h-6 w-6 shrink-0 place-items-center rounded text-nc-mut hover:bg-nc-panel-2 hover:text-nc-txt"
+                    title="Download link copy karo"
+                    aria-label="Copy download link"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    >
+                      <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+                      <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+                    </svg>
+                  </button>
+                  {#if h.status !== 'done'}
+                    <button
+                      type="button"
+                      onclick={() => void redownload(h)}
+                      class="grid h-6 w-6 shrink-0 place-items-center rounded text-nc-mut hover:bg-nc-panel-2 hover:text-nc-txt"
+                      title="Isi link se dobara download shuru karo"
+                      aria-label="Redownload"
+                    >
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M12 3v12" />
+                        <path d="M7 10l5 5 5-5" />
+                        <path d="M4 20h16" />
+                      </svg>
+                    </button>
+                  {/if}
+                {/if}
                 <span
                   class="shrink-0 text-[10px] {h.status === 'done'
                     ? 'text-nc-mut-2'
@@ -888,3 +997,69 @@
     </div>
   </div>
 {/if}
+
+<style>
+  /*
+   * Plexo download motion, ported from modules/plexo (MIT) — the same
+   * cubic-bezier(0.16, 1, 0.3, 1) easing, the 1.8s glow pulse and the 240ms
+   * rise-in. Scoped to `.t9-dl-*` so only the live progress row moves, and
+   * only while a download is actually running: the panel polls every 800ms,
+   * so an infinite loop here never animates idle data. The global
+   * prefers-reduced-motion kill-switch in app.css backs this up; the local
+   * rule below keeps the panel honest even if that one is ever edited.
+   */
+
+  .t9-dl-fill {
+    transform-origin: left center;
+    animation: t9-dl-draw-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Glow only on a live row (running bar, ×N segment badge) — never idle. */
+  .t9-dl-glow {
+    box-shadow: 0 0 7px rgb(77 141 255 / 0.75);
+    animation: t9-dl-pulse 1.8s ease-in-out infinite;
+  }
+
+  .t9-dl-rise {
+    animation: t9-dl-rise-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes t9-dl-draw-in {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes t9-dl-pulse {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes t9-dl-rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .t9-dl-fill,
+    .t9-dl-glow,
+    .t9-dl-rise {
+      animation: none;
+      box-shadow: none;
+    }
+  }
+</style>

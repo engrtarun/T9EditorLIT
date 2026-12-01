@@ -204,9 +204,15 @@ func (s *Server) handleDLAction(w http.ResponseWriter, r *http.Request) {
 		item, err = s.deps.DL.Resume(id)
 	case "cancel":
 		item, err = s.deps.DL.Cancel(id)
+	case "kick":
+		// Drop the live socket and start a fresh one without losing the
+		// bytes on disk. The boost script uses this when throughput
+		// collapses; on a no-Range host the prefix is re-read, so the
+		// script warns before calling it.
+		item, err = s.deps.DL.Kick(id)
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "unknown action; use pause, resume or cancel",
+			"error": "unknown action; use pause, resume, cancel or kick",
 		})
 		return
 	}

@@ -4,3 +4,6 @@
 [submodule "modules/uBlock"]
 	path = modules/uBlock
 	url = https://github.com/gorhill/uBlock
+[submodule "modules/plexo"]
+	path = modules/plexo
+	url = https://github.com/anmolkapil/plexo.git

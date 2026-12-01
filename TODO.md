@@ -1,6 +1,6 @@
 # TODO — Harry-style 60fps film + agent-proof system
 
-_Last updated: 2026-11-21, after the measured-research round_
+_Last updated: 2026-12-01_
 
 ## What the user actually said
 
@@ -74,3 +74,29 @@ numbers only count once they change the film.
 
 - `websearch` returns HTTP 402 — use `webfetch`
 - Image read tool returns a stale/cached image — QA must use numbers, not eyes
+
+## 🔴 High Priority
+
+- [ ] verify:fast + release notes + CI deploy to desktop (added: 2026-12-01)
+- [ ] 10x download speed: multi-connection tuning in Go daemon (added: 2026-12-01)
+- [ ] DownloadsPanel: port plexo download animation (quality + reduced-motion) (added: 2026-12-01)
+- [ ] Plexo reference: submodule setup + animation research (added: 2026-12-01)
+- [ ] Speed boost PS1 + daemon kick endpoint (added: 2026-11-23)
+- [ ] Copy download link + redownload in panel (added: 2026-11-23)
+- [ ] Keep downloads alive through Windows sleep (added: 2026-11-23)
+- [ ] Fix What's New stale/old notes after update (added: 2026-11-23)
+- [ ] Remux proxy is a full copy of the source (2.92 GB for a 3.5 GB episode) - add a size cap or eviction so N episodes do not double disk use (added: 2026-11-22)
+
+## 🟡 Medium Priority
+
+- [ ] Deep research: 50 MB/s downloader technique (added: 2026-11-23)
+- [ ] HEVC 10-bit preview takes ~14 min for a 44-min episode (decode-bound). Consider a windowed proxy (first N minutes, extend on seek) so the wait is ~90s (added: 2026-11-22)
+- [ ] Proxy cache size in Settings + clear-proxy UI (added: 2026-11-22)
+
+## ✅ Done
+
+- [x] Ship: commit, push, deploy -Ci, confirm marker (done: 2026-11-29)
+- [x] Verify: npm run check + lint + test (done: 2026-11-29)
+- [x] Fix RAM chip preview fallback (#6): 27 /8G + 0.33% bar (done: 2026-11-29)
+- [x] Verify HEVC transcode proxy on real 44-min episode (background run) (done: 2026-11-22)
+- [x] Preview proxy: probe gate + H.264 proxy for codecs WebView2 cannot play (done: 2026-11-22)

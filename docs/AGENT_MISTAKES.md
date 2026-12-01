@@ -61,7 +61,7 @@
   letter vanished. "Dono jagah try kiya" (Home + browser page) — both paths hit
   the same component.
 - **Root cause:** the effect `if (layout.commandPaletteOpen) open();` ran `open()`
-  *tracked*. `open()` called `loadProjectsNow()`, which synchronously read
+  _tracked_. `open()` called `loadProjectsNow()`, which synchronously read
   `loadingProjects` and then wrote it (`true` … `false` after the await). That
   made the effect depend on `loadingProjects`, so every completion of
   `loadProjectsNow()` re-fired the effect, which called `open()` again, which

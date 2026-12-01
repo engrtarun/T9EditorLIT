@@ -57,6 +57,11 @@ Clipchamp_MIMO/
 Clipchamp_Bunny/
 WebClipchamp_Clone/
 
+# The Plexo downloader submodule (multi-connection download manager) - owns its
+# own prettier config; the root config must not reach into it.
+modules/
+modules/plexo/
+
 # Secrets
 .env
 *.session

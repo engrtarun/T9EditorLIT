@@ -27,11 +27,11 @@ single frame needing to be re-encoded** — only the wrapper is wrong.
 `preview_plan(path)` reads the header with `ffprobe` (never the whole file) and
 returns one of:
 
-| `kind`      | When                                                   | Cost                                  |
-| ----------- | ------------------------------------------------------ | ------------------------------------- |
-| `native`    | the `<video>` element can play the source as-is        | nothing                               |
-| `remux`     | picture is playable, container or audio is not         | `-c copy`, **169 s** for 3.5 GB       |
-| `transcode` | WebView2 cannot decode the picture (HEVC, 10-bit, HDR) | 720p H.264, **3.16x realtime**        |
+| `kind`      | When                                                   | Cost                            |
+| ----------- | ------------------------------------------------------ | ------------------------------- |
+| `native`    | the `<video>` element can play the source as-is        | nothing                         |
+| `remux`     | picture is playable, container or audio is not         | `-c copy`, **169 s** for 3.5 GB |
+| `transcode` | WebView2 cannot decode the picture (HEVC, 10-bit, HDR) | 720p H.264, **3.16x realtime**  |
 
 Measured on the i3 in this repo, not estimated:
 
@@ -56,12 +56,12 @@ use. Replacing a source file therefore invalidates its proxy for free.
 
 Everything that produces output keeps reading the **original** file:
 
-| Consumer                     | Reads             |
-| ---------------------------- | ----------------- |
-| export / cut                 | `sourcePath`      |
-| transcript                   | `sourcePath`      |
-| waveform, filmstrip, poster  | `sourcePath`      |
-| `<video>` element            | the proxy's URL   |
+| Consumer                    | Reads           |
+| --------------------------- | --------------- |
+| export / cut                | `sourcePath`    |
+| transcript                  | `sourcePath`    |
+| waveform, filmstrip, poster | `sourcePath`    |
+| `<video>` element           | the proxy's URL |
 
 Two consequences that are easy to get wrong, and are therefore tested:
 
@@ -76,15 +76,15 @@ Two consequences that are easy to get wrong, and are therefore tested:
 
 ## Failure modes the code defends against
 
-| Failure                                                    | Defence                                                             |
-| ---------------------------------------------------------- | ------------------------------------------------------------------- |
-| A truncated MP4 served forever as "cached"                 | written as `<key>.part.mp4`, renamed only after FFmpeg exits 0      |
-| Two builds writing the same temporary file                 | proxy builds are serialised by a process-wide mutex                 |
-| A cancel from the previous job killing the next build      | the flag is cleared at the start of every build, not just transcode |
-| Opening project B while A is still encoding                | a generation number; a stale call writes nothing                    |
-| A 4K source remuxed and left 4K to decode                  | above 1080p it is a proxy, not a copy                               |
-| An audio file with cover art treated as "has a picture"    | `attached_pic` streams are skipped                                  |
-| HDR shown washed out                                       | PQ / HLG are tone mapped on the way in                              |
+| Failure                                                 | Defence                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------- |
+| A truncated MP4 served forever as "cached"              | written as `<key>.part.mp4`, renamed only after FFmpeg exits 0      |
+| Two builds writing the same temporary file              | proxy builds are serialised by a process-wide mutex                 |
+| A cancel from the previous job killing the next build   | the flag is cleared at the start of every build, not just transcode |
+| Opening project B while A is still encoding             | a generation number; a stale call writes nothing                    |
+| A 4K source remuxed and left 4K to decode               | above 1080p it is a proxy, not a copy                               |
+| An audio file with cover art treated as "has a picture" | `attached_pic` streams are skipped                                  |
+| HDR shown washed out                                    | PQ / HLG are tone mapped on the way in                              |
 
 ## What the user sees
 

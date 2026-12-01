@@ -122,31 +122,32 @@
     aria-hidden="true"
   ></div>
 
-<style>
-  .glow-drift {
-    animation: glow-drift 16s ease-in-out infinite;
-    will-change: transform, opacity;
-  }
-  @keyframes glow-drift {
-    0%, 100% {
-      transform: translate(-50%, -35%) scale(1);
-      opacity: 0.85;
-    }
-    33% {
-      transform: translate(15%, 15%) scale(1.12);
-      opacity: 1;
-    }
-    66% {
-      transform: translate(-115%, 25%) scale(0.92);
-      opacity: 0.75;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
+  <style>
     .glow-drift {
-      animation: none;
+      animation: glow-drift 16s ease-in-out infinite;
+      will-change: transform, opacity;
     }
-  }
-</style>
+    @keyframes glow-drift {
+      0%,
+      100% {
+        transform: translate(-50%, -35%) scale(1);
+        opacity: 0.85;
+      }
+      33% {
+        transform: translate(15%, 15%) scale(1.12);
+        opacity: 1;
+      }
+      66% {
+        transform: translate(-115%, 25%) scale(0.92);
+        opacity: 0.75;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .glow-drift {
+        animation: none;
+      }
+    }
+  </style>
 
   <div class="relative mx-auto w-full max-w-[660px]">
     <!-- hero: greeting + live clock -->

@@ -1,15 +1,29 @@
 {
-  "headline": "Alt+K ab freeze nahi karta aur typing nahi mitata",
+  "headline": "Downloads panel zinda ho gaya — glow animation, speed tuning aur ek-click copy/redownload",
   "items": [
     {
-      "title": "Alt+K ab freeze nahi karta",
-      "detail": "Command palette (Alt+K) khulte hi renderer freeze ho jaata tha aur type kiya hua text turant mit jaata tha. Ab palette khulta hai, focus input pe aata hai, aur typing smooth chalti hai. Browser view me Alt+K bhi ab kaam karta hai (native webview park hota hai).",
-      "reason": "Palette ka $effect tracked tarike se open() call karta tha, jo loadProjectsNow() ke reactive state (loadingProjects) ko read/write karta tha. Har load complete hone pe effect re-fire hota, open() dobara chalta, query reset hoti — browser me sync invoke fail hone ki wajah se main thread hi hang ho jaata tha. Fix: open() ko untrack() me wrap kiya, taaki effect sirf commandPaletteOpen pe depend kare."
+      "title": "Running download ab glow karta hai",
+      "detail": "Downloads panel ka progress bar plexo-style zinda ho gaya: chalti download pe bar draw-in ke saath bharta hai aur 1.8s pulse glow karta hai, speed line rise-in ke saath aati hai, aur ×N segment badge bhi glow karta hai. Reduced-motion on ho to ye sab apne aap band ho jaata hai.",
+      "reason": "Panel har 800ms pe poll karta tha aur bar sirf width badalta tha — download chal raha hai ya nahi, dekhne pe pata hi nahi chalta tha. Plexo (MIT) ke keyframes yahan same easing ke saath port kiye gaye hain.",
+      "surface": "Downloads panel — running rows"
     },
     {
-      "title": "Agent mistake ledger (dev)",
-      "detail": "Repo me docs/AGENT_MISTAKES.md add hua hai: har bug ka root cause, kaise mila, fix aur prevention rule ek jagah. Ek skill (agent-mistake-ledger) aur ui-invariants guard test bhi add hue hain taaki purana bug wapas na aaye.",
-      "reason": "Agents ko apni galtiya chhupane ki jagah record karni chahiye, taaki dusre (aur same agent baad me) unse sikh sakein."
+      "title": "Speed ke liye engine tuning",
+      "detail": "Har segment ka read buffer 512 KiB (pehle 256 KiB), har socket ko 4 MiB TCP receive window, aur download ab HTTP/1.1 pe chalta hai jahan Windows TCP receive-window autotune kaam karta hai (HTTP/2 ke flow-control cap ko hataya). Saath me compression off — CPU ka wasted work khatam.",
+      "reason": "300 Mbit+ link pe read side hi limit thi: chhote buffer ka matlab har megabyte pe hundreds of syscalls aur Wi-Fi RTT change hote hi speed gir jaana. Ye tuning usi bottleneck ko todta hai.",
+      "surface": "Go download engine (t9cloud)"
+    },
+    {
+      "title": "Kharab speed pe naya socket",
+      "detail": "Daemon me naya kick action: bytes disk par safe rehti hain aur sirf connection fresh ho jaata hai. tools/boost-download.ps1 ise use karta hai — row ka speed measure karta hai, Range-support probe karta hai, aur threshold se neeche ho to kick de deta hai.",
+      "reason": "Kabhi-kabhi socket zinda hai lekin throughput mar jaati hai (Wi-Fi retries, throttled CDN edge) — stall watchdog ka intezaar karne se pehle khud trigger ho sakta hai. Range-ignoring host pe prefix dobara padhna parta hai, isliye script pehle warn karti hai.",
+      "surface": "Daemon API + boost script (dev tool)"
+    },
+    {
+      "title": "Copy link aur redownload buttons",
+      "detail": "Chalti download row me ek click pe link copy ka button, aur history row me copy ke saath 'isi link se dobara download' ka button bhi aa gaya.",
+      "reason": "Link lene ke liye URL panel me type karna parta tha, aur purana download dobara shuru karne ke liye link dhundhna parta tha — dono ab ek click me.",
+      "surface": "Downloads panel — live aur history rows"
     }
   ]
 }

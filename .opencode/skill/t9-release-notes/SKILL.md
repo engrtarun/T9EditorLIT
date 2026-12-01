@@ -64,7 +64,7 @@ when users most need to know what changed.
 2. **title** — 3-7 words, action-first. "Har update ke saath docs ka guarantee".
 3. **detail** — what changed + what the user gets. Use Hinglish. Name the
    surface ("top bar", "sheet", "address bar"). 1-3 sentences.
-4. **reason** — the *why*. The bug, the constraint, the user pain. Not a
+4. **reason** — the _why_. The bug, the constraint, the user pain. Not a
    restatement of detail.
 5. **No fakeness.** Only claim what the diff actually does. If you did not
    verify it, do not write it. If a feature is gone, delete its old note in

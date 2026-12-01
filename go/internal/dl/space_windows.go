@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	diskModKernel32             = syscall.NewLazyDLL("kernel32.dll")
+	diskModKernel32         = syscall.NewLazyDLL("kernel32.dll")
 	procGetDiskFreeSpaceExW = diskModKernel32.NewProc("GetDiskFreeSpaceExW")
 )
 

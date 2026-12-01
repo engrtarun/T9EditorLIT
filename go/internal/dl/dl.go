@@ -63,15 +63,14 @@ const (
 
 	// BufferBytes is one segment's read buffer. The pool reuses them, so the
 	// steady-state cost is segments × BufferBytes per download — at the hard
-	// ceiling (32 sockets) that is 8 MiB, which the Zero-RAM rule can afford.
+	// ceiling (32 sockets) that is 16 MiB, which the Zero-RAM rule can afford.
 	//
-	// 256 KiB instead of 64 KiB: on a 100 Mbit+ link the 64 KiB buffer meant
-	// ~200 read+WriteAt pairs a second per socket, and a Wi-Fi path that
-	// bursts (aggregation, retries) spends that budget on syscalls. The write
-	// side was never the limit (a 64 KiB WriteAt loop does ~470 MB/s on this
-	// box's NVMe); the read side was. Four times fewer wakeups per megabyte,
-	// and a stalled socket now has 256 KiB of slack before the reader parks.
-	BufferBytes = 256 << 10
+	// 512 KiB instead of 256 KiB: on a 300 Mbit+ link the read side is the
+	// limit, and every extra half-megabyte halves the wakeups per megabyte.
+	// The write side was never the limit (a 64 KiB WriteAt loop does ~470 MB/s
+	// on this box's NVMe). A stalled socket also gets 512 KiB of slack before
+	// the reader parks.
+	BufferBytes = 512 << 10
 
 	// MaxRetries is no longer a budget the download dies on: a transient
 	// failure keeps retrying (that is what a multi-hour transfer needs), and
@@ -242,10 +241,17 @@ func New(opts Options) (*Manager, error) {
 			// dial and TLS handshakes still time out, so a dead host fails
 			// in seconds instead of hanging a row forever.
 			Transport: &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
-				DialContext:           preferIPv4,
-				TLSHandshakeTimeout:   10 * time.Second,
-				MaxIdleConnsPerHost:   HardMaxSegments + 2,
+				Proxy:               http.ProxyFromEnvironment,
+				DialContext:         dialTuned,
+				TLSHandshakeTimeout: 10 * time.Second,
+				MaxIdleConnsPerHost: HardMaxSegments + 2,
+				// One long stream, not a page load: HTTP/1.1 lets Windows
+				// autotune the TCP receive window, while h2 flow-control
+				// windows would cap the same stream at a few MB per RTT.
+				ForceAttemptHTTP2:     false,
+				ReadBufferSize:        BufferBytes,
+				WriteBufferSize:       BufferBytes,
+				DisableCompression:    true,
 				ResponseHeaderTimeout: ResponseHeaderTimeout,
 			},
 		}
@@ -922,6 +928,23 @@ func preferIPv4(ctx context.Context, network, addr string) (net.Conn, error) {
 	return nil, lastErr
 }
 
+// dialTuned gives the socket a receive window large enough for a 50 MB/s
+// stream at a 30-80 ms RTT. Windows autotuning usually gets there, but the
+// explicit 4 MiB buffer is the difference between "fast" and "fast after the
+// first 30 seconds" on a Wi-Fi link that keeps changing its RTT. The write
+// buffer is small on purpose: a download barely writes to the socket.
+func dialTuned(ctx context.Context, network, addr string) (net.Conn, error) {
+	c, err := preferIPv4(ctx, network, addr)
+	if err != nil {
+		return nil, err
+	}
+	if tcp, ok := c.(*net.TCPConn); ok {
+		_ = tcp.SetReadBuffer(4 << 20)
+		_ = tcp.SetWriteBuffer(1 << 20)
+	}
+	return c, nil
+}
+
 // orderIPv4First sorts A records ahead of AAAA, keeping the resolver's order
 // inside each family.
 func orderIPv4First(ips []net.IPAddr) []net.IPAddr {
@@ -1366,6 +1389,28 @@ func (m *Manager) Cancel(id string) (*Item, error) {
 		return nil, err
 	}
 	d.cancel()
+	item := d.snapshot()
+	return &item, nil
+}
+
+// Kick drops the current socket and starts a fresh connection without
+// touching the bytes already on disk. The stall watchdog does the same after
+// a silent window; the speed-boost script calls this when throughput
+// collapses but the socket is still alive.
+//
+// On a host that ignores Range (Google's video CDN is one) the fresh request
+// begins at byte 0 again, so the prefix is re-read and discarded. That is
+// still cheaper than a dead row, but the caller must say so before using it.
+func (m *Manager) Kick(id string) (*Item, error) {
+	d, err := m.get(id)
+	if err != nil {
+		return nil, err
+	}
+	if !d.requestReconnect() {
+		return nil, ErrBusy
+	}
+	d.setPhase(phaseWaiting)
+	diagf("kick id=%s", d.id)
 	item := d.snapshot()
 	return &item, nil
 }
