@@ -74,11 +74,29 @@ Status values: `done` · `shipped-unverified` · `in-progress` · `open` · `blo
 - **Not formally tested:** DOCX + PDF through the native file picker, and
   persistence across an app restart.
 
-## 7. ElevenLabs STT — 9-dots launcher + browser flow
+## 7. ElevenLabs STT - 9-dots launcher + browser flow
 
-- **Status:** `open` — reported broken by the user, not reproduced in a log yet
-- **Covers:** upload / record / transcribe / export inside the in-app browser,
-  and the blob-download handoff into the import card.
+- **Status:** `done` for the launcher/browser-open flow; live transcription
+  wait on a working ElevenLabs account (current key is disabled by provider)
+- **Commit:** `cee74fa` (installed as `ci-cee74fa`, daemon `go-0f796a3470e1a848`)
+- **Fix:** `browser.navigate()` from a tool tile could call native `browser_show`
+  before `BrowserView` had mounted, so Rust refused the show and the UI flashed
+  a warning toast before recovering. The show request is now deferred until
+  mount and replayed with its original `keep`/`force`/`resume` flags.
+- **Evidence (installed build, driven on the real desktop app):** clicked
+  `Tools & websites -> ElevenLabs STT`. `browser-diag.log` shows
+  `view -> open` → `ui -> mount -> restore done (tabs 2)` →
+  `ui -> showActive -> resume ... elevenlabs.io/app/speech-to-text` →
+  `show id=...` → `create ok` → `event page finished`; there is **no**
+  `refused (browser view is closed)` line and no warning toast. The UI showed
+  the live `Speech to text | ElevenLabs` page pane and kept the pinned YouTube
+  tab alive.
+- **Still blocked in real use:** the configured ElevenLabs key currently returns
+  `401 detected_unusual_activity` ("Free Tier access has been disabled") from
+  the provider. The pool reports 1 account, 0 ready (`band`), so a real
+  upload/transcribe/export run needs a fresh/working key; the Refresh quotas
+  probe itself works (`1 quotas refresh · 0 fail`). Blob-download handoff into
+  the import card was not re-exercised in this pass.
 
 ## 8. Verify on the installed desktop app
 
