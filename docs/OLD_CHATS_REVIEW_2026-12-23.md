@@ -4,6 +4,8 @@
 > **Source:** `C:\Users\pocot\Downloads\T9 Editor LIT OLD CHATS\` ke 5 JSON exports.
 > **Rule:** Yahan jo "aaj dikha" likha hai wo repo/installed app se verify kiya gaya hai; purani chat ka dawa apne aap me proof nahi hai.
 > **Secrets:** Koi API key yahan copy nahi ki gayi hai.
+> **Follow-up:** Isi din ke session export (`old-t9-editor-chat-files.json`) me
+> aage ke fixes aur rule/skill ka kaam hua — final status §6 me hai.
 
 ---
 
@@ -85,11 +87,14 @@ transcriber, account pool), `keypool.go`, `merge.go` (per-chunk Groq + Scribe re
 `keypool_test.go`, `merge_test.go`. Installed `keys.local.env` me ElevenLabs key
 configured hai (`eleven.pool.json` bhi hai). **Par:**
 
-- App ka default model abhi bhi `scribe_v1` hai (`ELEx...` env se override hota hai).
-  Dec 2026 docs ke mutabik `scribe_v1` deprecated/outclassed hai; latest `scribe_v3`
-  (Scribe v2 bhi) available hai.
-- `docs/TODO.md` §7: ElevenLabs STT ka in-app-browser upload/record/export flow
-  user ne broken report kiya, abhi **open** hai.
+- Review ke waqt app ka default model `scribe_v1` tha (`ELEx...` env se override hota
+  hai). Dec 2026 docs ke mutabik `scribe_v1` deprecated/outclassed hai; latest
+  `scribe_v3` (Scribe v2 bhi) available hai. **Follow-up:** `cee74fa` me default
+  `scribe_v3` ho gaya (§6).
+- `docs/TODO.md` §7: review ke waqt ElevenLabs STT ka in-app-browser
+  upload/record/export flow user ne broken report kiya tha, **open** tha.
+  **Follow-up:** launcher/browser-open flow fix + evidence `cee74fa`/`73083e8`
+  me aa gaya; real upload/transcribe/export working key ke bina pending hai (§6).
 
 ### D. `edge-case-40-md-me-suggestions-add-karna.json` (Nov 11–12, 28 msgs)
 
@@ -122,15 +127,15 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 
 | Cheez                               | Aaj status                                                                                                                                |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Installed app                       | `ci-7addd32`, Dec 1 2026, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`)                                                  |
-| Working tree                        | clean; latest commit `3e5097d`                                                                                                            |
-| API usage gauge/keys                | Done + shipped; files/routes present                                                                                                      |
+| Installed app                       | `ci-cee74fa` (installed 2026-12-23 15:57Z), daemon `go-0f796a3470e1a848`, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`) |
+| Working tree                        | latest commit `b29ba9c` on `main` (do unrelated modified Rust files chhod kar)                                                          |
+| API usage gauge/keys                | Done + shipped; files/routes present; usage panel me Groq Dec 2026 table + ElevenLabs Refresh quotas button (`cee74fa`)                 |
 | `docs/EDGE_CASES_40.md`             | Tracked, 3074 lines, 62 cases, Part 1 + Part 2 + Part 3 + Part 4                                                                          |
 | Cases 11–20                         | Part 3 — implemented (per-language badge, translate, language pin, fonts/dir, music verdict, adaptive threshold, protect pin, etc.)       |
 | Cases 21–40                         | Part 4 — implemented (gap tiers, crosstalk, tags, loop collapse, retakes, remux gate, bloat/VFR/color report, lexicon, shape strip, etc.) |
 | ElevenLabs + Groq + Gemini ensemble | Code present (`accuracy` default), key pool present                                                                                       |
-| ElevenLabs default model            | `scribe_v1` — docs ke hisaab se purana/deprecated                                                                                         |
-| TODO §7 browser ElevenLabs flow     | **open** (reported broken)                                                                                                                |
+| ElevenLabs default model            | `scribe_v3` (fixed in `cee74fa`; `ELEVENLABS_STT_MODEL` se override hota hai)                                                             |
+| TODO §7 browser ElevenLabs flow     | Launcher/browser-open flow fixed + verified on installed app (`cee74fa`, evidence `73083e8`); real upload/transcribe/export working key ke bina blocked |
 
 **Implement hone ke bawajood honest gaps (docs me likhe):**
 
@@ -195,8 +200,9 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
   **silence bhi bill hoti hai** — audio-first + dead-zone skip isliye paise/credit bachata hai.
 - **ElevenLabs models:** `scribe_v3` latest (27% fewer word errors than v2, 90+ languages,
   word-level timestamps, secondary language codes, keyterms); `scribe_v2` bhi hai;
-  `scribe_v1` deprecated/outclassed list me hai. App default `scribe_v1` hai — upgrade
-  test karna chahiye. API endpoint `POST /v1/speech-to-text` multipart `file` + `model_id`
+  `scribe_v1` deprecated/outclassed list me hai. Review ke waqt app default `scribe_v1`
+  tha; follow-up `cee74fa` me default `scribe_v3` ho gaya (real accuracy/cost test
+  working key ke bina pending hai). API endpoint `POST /v1/speech-to-text` multipart `file` + `model_id`
   abhi bhi wahi hai; response me words ke saath `logprob`, `start`, `end` milte hain.
 - **ElevenLabs ToS:** 4–5 free accounts ka pool banana old chat ne risk bataya tha;
   docs me iska koi safe endorsement nahi mila. Ek account + multi-provider fallback
@@ -208,9 +214,12 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 
 1. **Security first:** agar Nov 11 ke screenshot wali ElevenLabs key rotate nahi hui
    hai to abhi rotate karo; keys sirf app ke overlay/`.env` me rakho, chat me kabhi paste
-   na karo. (Is doc me koi key value nahi hai.)
-2. **ElevenLabs `scribe_v1` → `scribe_v2`/`scribe_v3` test karo** (env var
-   `ELEVENLABS_STT_MODEL`), 1–2 real Hinglish clips par accuracy/cost check karke.
+   na karo. (Is doc me koi key value nahi hai. Note: 2026-12-23 session export me bhi
+   ek key-like string ek shell command me logged hai — value copy nahi ki gayi; agar wo
+   real hai to use bhi rotate karo.)
+2. **ElevenLabs model upgrade** — **done (default):** `scribe_v3` default ho gaya
+   (`cee74fa`). Real Hinglish accuracy/cost comparison working key ke bina pending hai
+   (current key provider ne disable kiya hai; `ELEVENLABS_STT_MODEL` se override hota hai).
    Free plan ka current 4.5h Scribe batch docs ke hisaab se kaafi hai; silence skip
    already cost bachata hai.
 3. **Part 2 ke P0 correctness fixes** (sab free, Zero-RAM, no new provider):
@@ -224,13 +233,48 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 4. **Persist karo:** annotation fields (`crosstalk`, `needsConfirm`, `repeatCount`,
    `lexiconHits`) SQLite me; `includeMedium` UI toggle; A/V offset apply; proxy colour
    metadata fix — jo P6/M6 gaps me listed hain.
-5. **TODO §7:** ElevenLabs STT in-app browser upload/record/export flow ko repro karke
-   fix + installed build par verify karo.
+5. **TODO §7:** launcher/browser-open flow fix + installed-build evidence ho gaya
+   (`cee74fa`, `73083e8`). Baaki: working ElevenLabs key ke saath real upload →
+   transcribe → export aur blob-download handoff verify karna (current key disabled hai).
 6. **PII redaction before cloud text passes** (Gemini/Groq autocorrect/merge) — privacy
    case 48.
-7. **Premixed MP3:** `short4enhanceAudio.mp3` ab Downloads me nahi hai; agar chahiye
-   to original `premixed` se dobara `-c:a copy` (MP3→MP3) bana lo; WAV originals ke liye
-   proper MP3 encode chahiye.
-8. **API usage gauge:** installed app par ek baar `T9 Cloud` card + editor chip check
-   karo; provider limits badalne ke baad live values headers se aani chahiye. Gemini
-   "—" hi rahega (by design, fake 0% nahi).
+7. **Premixed MP3:** user ne 2026-12-23 ko kaha — **is kaam ki ab zarurat nahi.**
+8. **API usage gauge:** Usage panel me Groq ka Dec 2026 official table + ElevenLabs
+   `Refresh quotas` probe button add ho gaya (`cee74fa`). Groq live headers auto update;
+   ElevenLabs/Gemini manual probe/console hi source hain (Gemini "—" by design, fake 0%
+   nahi).
+
+---
+
+## 6. Follow-up (2026-12-23 shaam) — kya ship hua, kya open hai
+
+**Source:** `C:\Users\pocot\Downloads\old-t9-editor-chat-files.json` (opencode session
+export, 2026-12-23). Ye wahi review session hai jisne ye doc banaya; usme aage ke fixes
+aur GitHub Issues rule bhi kiye gaye.
+
+**Commits (main):**
+
+- `cee74fa` — `scribe_v3` default, honest usage quotas (Groq Dec 2026 table +
+  ElevenLabs Refresh quotas), pre-mount browser show deferral (mistake ledger M-004).
+- `73083e8` — `docs/TODO.md` §7 me installed-app evidence (build `ci-cee74fa`).
+- `b29ba9c` — mandatory GitHub Issues rule (`AGENTS.md` §17, "no issue, no work"),
+  issue forms, `docs/GITHUB_ISSUES_WORKFLOW.md`, repo-local `.opencode/skill/github-issues/`
+  (MIT, adapted from `github/awesome-copilot`), guard test `agent-workflow.test.ts`,
+  mistake ledger M-005. Tracked in issue #2.
+
+**Installed app (verified):** build `ci-cee74fa`, daemon `go-0f796a3470e1a848`,
+mode `live`. Launcher/browser-open fixed; configured ElevenLabs key provider ne disable
+kiya hua hai (`401 detected_unusual_activity`, 1 account / 0 ready), isliye real
+transcription ke liye fresh/working key chahiye.
+
+**Purani chats se ab bhi open (priority order):**
+
+1. Working ElevenLabs key ke saath real upload → transcribe → export + blob-download
+   handoff verify karna.
+2. Part 2 P0: B3 word-level gate, B5 prompt-tail hygiene, B7 2-of-3 hallucination
+   filter, B6 audio-hash cache key, B1 span-map, B8 medium-gap UI toggle, Case 48 PII
+   redaction.
+3. Persistence + remaining gaps (§3): SQLite annotation fields, A/V offset apply,
+   proxy colour metadata, etc.
+4. Provider limits: Groq auto headers; ElevenLabs manual refresh probe; Gemini no
+   quota headers ("—" by design).
