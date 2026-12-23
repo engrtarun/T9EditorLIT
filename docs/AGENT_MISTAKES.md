@@ -123,6 +123,38 @@
 - **Guard test:** none (process rule).
 - **Status:** FIXED (via M-001)
 
+### M-004 - Tool-panel navigation fired `browser_show` before BrowserView mounted
+
+- **Date:** 2026-12-23
+- **Agent:** opencode/deepseek-v4.1-flash-free
+- **Area:** `Clipchamp_Bunny/src/lib/stores/browser.svelte.ts`,
+  `Clipchamp_Bunny/src/lib/components/browser/BrowserView.svelte`
+- **Symptom:** Opening ElevenLabs or another tool from a panel flashed a
+  warning toast ("Tab khul nahi paya...") before the page recovered on mount;
+  `browser-diag.log` showed
+  `show id=... -> refused (browser view is closed)` immediately followed by
+  `view -> open` and `showActive -> resume`.
+- **Root cause:** `wireTauri()` ran once and left `nudge` wired after the first
+  visit, so a later `openEleven()` / `openTool()` navigated synchronously while
+  `BrowserView` was still unmounted (`view_open=false` in Rust). The refused
+  call rejected and toasted, then the mount chain recovered with
+  `showActive()`. Relying on `resume=true` also risked dropping the requested
+  URL if a pinned tab's old page was still alive.
+- **How it was found:** installed-app `browser-diag.log` showed the refused
+  show immediately before `view -> open`, followed by successful recovery;
+  tracing `openEleven()` -> `app.openBrowser()` -> `browser.navigate()` against
+  `BrowserView`'s `onMount` confirmed the same-tick ordering.
+- **Fix:** the store keeps a `viewOpen` gate (opened only after Rust
+  acknowledges `browser_set_view_open(true)`, closed on unmount); `nudge` holds
+  the latest request in `deferredShow` while closed and `showActive()` replays it
+  with its original force/resume flags once the rect is measured.
+- **Prevention rule:** never rely on Rust refusing an out-of-order async call
+  as control flow; gate native webview calls on the view's mounted/open state
+  and replay the intended request from the mount chain.
+- **Guard test:** `a pre-mount navigation is deferred and replayed, never sent as a refused show`
+  in `ui-invariants.test.ts`.
+- **Status:** FIXED
+
 ---
 
 ## Open items

@@ -156,6 +156,27 @@ func TestAutocorrectNeedsBothGroqKeyAndChatModel(t *testing.T) {
 	}
 }
 
+func TestElevenModelDefaultsToScribeV3(t *testing.T) {
+	t.Setenv("ELEVENLABS_STT_MODEL", "")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.ElevenModel != "scribe_v3" {
+		t.Errorf("ElevenModel = %q, want scribe_v3", cfg.ElevenModel)
+	}
+
+	t.Setenv("ELEVENLABS_STT_MODEL", "scribe_v2")
+	cfg, err = Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.ElevenModel != "scribe_v2" {
+		t.Errorf("ElevenModel = %q, want env override scribe_v2", cfg.ElevenModel)
+	}
+}
+
 func TestPickIntFallsBackOnGarbage(t *testing.T) {
 	if got := pickInt("not-a-number", 7); got != 7 {
 		t.Errorf("pickInt(garbage) = %d, want 7", got)

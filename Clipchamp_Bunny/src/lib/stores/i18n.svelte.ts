@@ -423,19 +423,21 @@ const en: Dict = {
   'usage.accounts': '{n} accounts',
   'usage.elevenEmpty': 'No ElevenLabs account in the pool yet — add one on the dashboard.',
   'usage.elevenChars': 'chars this month',
+  'usage.refreshEleven': 'Refresh quotas',
+  'usage.elevenRefreshing': 'Refreshing…',
   'usage.elevenNote':
-    'Scribe sends no quota headers, so these bars come from the subscription probe run when each account was added or refreshed. Each free account has its own monthly character quota; the pool rotates to the next one when a quota runs out.',
+    'Scribe sends no quota headers, so these bars come from the last subscription probe (when an account was added or refreshed). Transcription calls do not update them - press Refresh quotas to re-read the current monthly credits.',
   'usage.reqDay': 'Requests per day',
   'usage.tokMin': 'Tokens per minute',
   'usage.left': 'left',
   'usage.used': 'used',
   'usage.headerNote':
-    'Groq sends these on every inference call and the app copies them verbatim: requests per day and tokens per minute, both as Groq defines them.',
+    'Groq sends these on every inference call and the app copies them verbatim: requests per day and tokens per minute. Audio-seconds (ASH/ASD) limits are not in the headers - the table below lists the published free-plan values from 23 Dec 2026.',
   'usage.standbyNote':
-    'Waiting for the first inference call — quota headers only arrive when a request is actually metered.',
+    'Waiting for the first inference call - quota headers only arrive when a request is actually metered.',
   'usage.model': 'Model',
   'usage.planNote':
-    'Free plan, quoted from console.groq.com/docs/rate-limits. Your organisation exact limits are on its Limits page.',
+    'Free plan, quoted from console.groq.com/docs/rate-limits on 23 Dec 2026. Provider limits can change; your organisation exact limits are on its Limits page.',
   'usage.geminiNote':
     'The Google API-key endpoints send no quota headers, so remaining quota cannot be read from here. The counts below are calls this app made; the limits themselves are in AI Studio.',
   'usage.today': 'Today',
@@ -832,19 +834,21 @@ const hinglish: Dict = {
   'usage.accounts': '{n} accounts',
   'usage.elevenEmpty': 'Pool me abhi koi ElevenLabs account nahi — dashboard par add karo.',
   'usage.elevenChars': 'chars is mahine',
+  'usage.refreshEleven': 'Quota refresh karo',
+  'usage.elevenRefreshing': 'Refresh ho raha hai…',
   'usage.elevenNote':
-    'Scribe quota headers bhejta hi nahi, isliye ye bars subscription probe se aate hain jo account add/refresh hue waqt chala tha. Har free account ki apni monthly character quota hoti hai — ek khatam hone par pool agle account par chala jaata hai.',
+    'Scribe quota headers bhejta hi nahi, isliye ye bars last subscription probe se aate hain (account add ya refresh hote waqt). Transcription calls se ye apne aap update nahi hote - current monthly credits dobara padhne ke liye Quota refresh karo dabao.',
   'usage.reqDay': 'Requests per day',
   'usage.tokMin': 'Tokens per minute',
   'usage.left': 'bache',
   'usage.used': 'use hue',
   'usage.headerNote':
-    'Groq har inference call ke saath ye headers bhejta hai aur app ise copy karta hai: requests per day aur tokens per minute — dono Groq ke apne definition se.',
+    'Groq har inference call ke saath ye headers bhejta hai aur app ise copy karta hai: requests per day aur tokens per minute. Audio-seconds (ASH/ASD) limits headers me nahi aate - niche ki table 23 Dec 2026 ke published free-plan values dikhati hai.',
   'usage.standbyNote':
-    'Pehle inference call ka wait hai — quota headers tabhi aate hain jab request sach me count ho.',
+    'Pehle inference call ka wait hai - quota headers tabhi aate hain jab request sach me count ho.',
   'usage.model': 'Model',
   'usage.planNote':
-    'Free plan, console.groq.com/docs/rate-limits se. Tumhare organisation ki exact limits uski Limits page par hain.',
+    'Free plan, 23 Dec 2026 ko console.groq.com/docs/rate-limits se liya. Provider limits badal sakti hain; tumhare organisation ki exact limits uski Limits page par hain.',
   'usage.geminiNote':
     'Google ke API-key endpoints quota headers bhejte hi nahi, isliye Gemini ki remaining quota yahan se padhi nahi ja sakti. Niche ke count app ke apne hain; limits AI Studio me milti hain.',
   'usage.today': 'Aaj',
@@ -1260,19 +1264,21 @@ const hi: Dict = {
   'usage.accounts': '{n} खाते',
   'usage.elevenEmpty': 'पूल में अभी कोई ElevenLabs खाता नहीं — डैशबोर्ड से जोड़ें.',
   'usage.elevenChars': 'इस माह अक्षर',
+  'usage.refreshEleven': 'कोटा रीफ्रेश करें',
+  'usage.elevenRefreshing': 'रीफ्रेश हो रहा है…',
   'usage.elevenNote':
-    'Scribe कोटा हेडर भेजता ही नहीं, इसलिए ये बार्स सब्सक्रिप्शन प्रोब से आते हैं जो खाता जोड़े/रीफ्रेश करते समय चला था. हर निःशुल्क खाते की अपनी मासिक अक्षर सीमा होती है — समाप्त होते ही पूल अगले खाते पर चला जाता है.',
+    'Scribe कोटा हेडर भेजता ही नहीं, इसलिए ये बार्स आख़िरी सब्सक्रिप्शन प्रोब से आते हैं (खाता जोड़ने या रीफ्रेश करने पर). ट्रांसक्रिप्शन कॉल से ये अपने आप अपडेट नहीं होते — मौजूदा मासिक क्रेडिट दोबारा पढ़ने के लिए कोटा रीफ्रेश करें दबाएँ.',
   'usage.reqDay': 'प्रति दिन अनुरोध',
   'usage.tokMin': 'प्रति मिनट टोकन',
   'usage.left': 'शेष',
   'usage.used': 'उपयोग',
   'usage.headerNote':
-    'Groq हर इन्फ़रेंस कॉल के साथ ये हेडर भेजता है और ऐप उन्हें ज्यों का त्यों रखता है: प्रति दिन अनुरोध और प्रति मिनट टोकन — दोनों Groq की अपनी परिभाषा से.',
+    'Groq हर इन्फ़रेंस कॉल के साथ ये हेडर भेजता है और ऐप उन्हें ज्यों का त्यों रखता है: प्रति दिन अनुरोध और प्रति मिनट टोकन. ऑडियो-सेकंड (ASH/ASD) सीमाएँ हेडर में नहीं आतीं — नीचे की तालिका 23 दिसंबर 2026 की प्रकाशित फ्री-प्लान संख्याएँ दिखाती है.',
   'usage.standbyNote':
     'पहली इन्फ़रेंस कॉल की प्रतीक्षा है — कोटा हेडर तभी आते हैं जब अनुरोध सचमुच गिना जाता है.',
   'usage.model': 'मॉडल',
   'usage.planNote':
-    'निःशुल्क योजना, console.groq.com/docs/rate-limits से. आपके संगठन की सटीक सीमाएँ उसके Limits पेज पर हैं.',
+    'निःशुल्क योजना, 23 दिसंबर 2026 को console.groq.com/docs/rate-limits से ली गई. प्रोवाइडर की सीमाएँ बदल सकती हैं; आपके संगठन की सटीक सीमाएँ उसके Limits पेज पर हैं.',
   'usage.geminiNote':
     'Google के API-key एंडपॉइंट कोटा हेडर ही नहीं भेजते, इसलिए Gemini की शेष कोटा यहाँ से नहीं पढ़ी जा सकती. नीचे की गणनाएँ ऐप की अपनी हैं; सीमाएँ AI Studio में मिलती हैं.',
   'usage.today': 'आज',

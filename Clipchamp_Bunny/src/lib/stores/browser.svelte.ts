@@ -54,6 +54,15 @@ export interface Bookmark {
   label: string;
 }
 
+/** A native show requested while BrowserView was not mounted yet. */
+interface DeferredShow {
+  id: string;
+  url: string;
+  keep?: string[];
+  force?: boolean;
+  resume?: boolean;
+}
+
 const BOOKMARKS_KEY = 't9-browser-lit.bookmarks';
 
 /** One visited page in the Ctrl+H panel. Bounded list, newest first. */
@@ -1348,11 +1357,32 @@ class BrowserStore {
    */
   private wired = false;
   /**
+   * True only after Rust acknowledged `browser_set_view_open(true)`. Every
+   * native `browser_show` goes through `nudge`; while the view is unmounted
+   * or still mounting, the request is held in `deferredShow` and replayed by
+   * `showActive()` once the content rect is measured. Firing it earlier is
+   * refused by Rust ("browser view is closed") and flashed a warning toast -
+   * the tool-panel -> browser one-tick path hit that every time after the
+   * first mount.
+   */
+  private viewOpen = false;
+  private deferredShow: DeferredShow | null = null;
+  /**
    * One toast per failure burst. A blank tab clicked five times used to stack
    * five identical walls of native error text over the page; the same error
    * within a few seconds now only bumps the clock.
    */
   private lastNavError = { message: '', at: 0 };
+
+  /** BrowserView's mount chain: Rust now has the view open. */
+  markViewOpen(): void {
+    this.viewOpen = true;
+  }
+
+  /** BrowserView's cleanup: no native show may escape until the next mount. */
+  markViewClosed(): void {
+    this.viewOpen = false;
+  }
 
   wireTauri(): void {
     if (this.wired || !isTauri()) return;
@@ -1360,9 +1390,15 @@ class BrowserStore {
 
     // Every navigation the store drives (new tab, switch, address bar,
     // back/forward, reload) funnels through this one function. A failure
-    // that used to be swallowed now reaches the user — once per burst,
+    // that used to be swallowed now reaches the user - once per burst,
     // with a sentence that says what to do instead of a raw HRESULT.
     this.nudge = (id, url, keep, force, resume) => {
+      if (!this.viewOpen) {
+        this.deferredShow = { id, url, keep, force, resume };
+        void browserNote(`show deferred (view not open), tab ${id} ${url}`);
+        return;
+      }
+      this.deferredShow = null;
       browserShow(id, url, { keep, force, resume }).catch((err) => {
         const tab = this.tabs.find((t) => t.id === id);
         if (tab) tab.loading = false;
@@ -1498,6 +1534,27 @@ class BrowserStore {
    * placeholder. Called once, right after wiring.
    */
   showActive(): void {
+    // A tool panel opens a link by switching to the browser and calling
+    // `navigate()` in the same tick: the native show is deferred above
+    // because BrowserView has not mounted yet. Replay that exact request here
+    // (force/resume preserved) instead of falling through to resume=true,
+    // which would show the tab's old live page and lose the requested URL.
+    const deferred = this.deferredShow;
+    if (deferred) {
+      this.deferredShow = null;
+      const target = this.tabs.find((t) => t.id === deferred.id);
+      if (target && this.nudge) {
+        void browserNote(`showActive -> deferred ${target.id} ${target.url}`);
+        this.nudge(
+          deferred.id,
+          deferred.url,
+          deferred.keep ?? this.recent(deferred.id),
+          deferred.force,
+          deferred.resume
+        );
+        return;
+      }
+    }
     const tab = this.active;
     // Every skip says why. The log showed a rect and then nothing at all, so a
     // page that never got a webview was indistinguishable from one whose show

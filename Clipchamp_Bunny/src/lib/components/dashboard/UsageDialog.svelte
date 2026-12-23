@@ -14,7 +14,13 @@
    *   · Keys are ever shown masked — the daemon never returns a full one.
    */
   import { i18n } from '../../stores/i18n.svelte';
-  import { saveApiKey, deleteApiKey, fetchElevenKeys, type ElevenKeyStatus } from '../../cloud';
+  import {
+    saveApiKey,
+    deleteApiKey,
+    fetchElevenKeys,
+    probeElevenKeys,
+    type ElevenKeyStatus
+  } from '../../cloud';
   import { ingestApiCalls, fetchUsageTimeline, fetchUsageCalls } from '../../ipc';
   import type { ApiCallRow, UsageDayRow } from '../../types';
   import { usageStore, type UsageTab } from '../../usage-store.svelte';
@@ -47,7 +53,8 @@
      none. Read it once per open so the Limits tab can answer "11labs ka
      hissab" with the probe's numbers, per account. */
   let eleven = $state<ElevenKeyStatus[]>([]);
-  let elevenSeen = $state(false);
+  let elevenBusy = $state(false);
+  let elevenProbeNote = $state('');
 
   /* ------------------------------------------------------- history */
   let timeline = $state<UsageDayRow[]>([]);
@@ -81,12 +88,34 @@
   });
 
   $effect(() => {
-    if (!open || elevenSeen) return;
-    elevenSeen = true;
+    if (!open) return;
+    // Re-read on every open: a probe may have run on the Cloud page since the
+    // last time this panel was shown.
     void fetchElevenKeys().then((r) => {
       if (r) eleven = r.keys;
     });
   });
+
+  async function refreshEleven(): Promise<void> {
+    if (elevenBusy) return;
+    elevenBusy = true;
+    elevenProbeNote = '';
+    try {
+      const res = await probeElevenKeys();
+      if (!res.ok) {
+        elevenProbeNote = res.detail === 'unavailable' ? i18n.t('usage.daemonDown') : res.detail;
+        return;
+      }
+      eleven = res.keys;
+      elevenProbeNote = i18n.t('cloud.eleven.probed', {
+        ok: res.refreshed,
+        failed: res.failed.length
+      });
+      await usageStore.refresh();
+    } finally {
+      elevenBusy = false;
+    }
+  }
 
   async function save(service: 'groq' | 'gemini'): Promise<void> {
     const key = (draft[service] ?? '').trim();
@@ -142,10 +171,37 @@
     if (usageStore.open && scrim) scrim.focus();
   });
 
-  /* Groq's free-plan numbers, quoted from console.groq.com/docs/rate-limits. */
+  /* Groq's free-plan numbers, quoted from console.groq.com/docs/rate-limits
+     on 2026-12-23. These are a static snapshot; the live gauge above reads the
+     response headers on every real call. */
   const GROQ_PLAN = [
-    { model: 'openai/gpt-oss-120b', rpm: '30', rpd: '1,000', tpm: '8,000' },
-    { model: 'whisper-large-v3', rpm: '20', rpd: '2,000', tpm: '—' }
+    {
+      model: 'openai/gpt-oss-120b',
+      rpm: '10',
+      rpd: '100',
+      tpm: '8K',
+      tpd: '200K',
+      ash: '—',
+      asd: '—'
+    },
+    {
+      model: 'whisper-large-v3',
+      rpm: '10',
+      rpd: '100',
+      tpm: '—',
+      tpd: '—',
+      ash: '1.8K',
+      asd: '7.2K'
+    },
+    {
+      model: 'whisper-large-v3-turbo',
+      rpm: '10',
+      rpd: '100',
+      tpm: '—',
+      tpd: '—',
+      ash: '1.8K',
+      asd: '7.2K'
+    }
   ];
 </script>
 
@@ -301,9 +357,24 @@
                     </li>
                   {/each}
                 </ul>
-                <p class="mt-3 text-[11.5px] leading-relaxed text-nc-mut-2">
-                  {i18n.t('usage.elevenNote')}
-                </p>
+                <div class="mt-3 flex items-start gap-3">
+                  <p class="flex-1 text-[11.5px] leading-relaxed text-nc-mut-2">
+                    {i18n.t('usage.elevenNote')}
+                  </p>
+                  <button
+                    type="button"
+                    onclick={() => void refreshEleven()}
+                    disabled={elevenBusy}
+                    class="shrink-0 rounded-lg border border-nc-line bg-nc-panel px-2.5 py-1.5 text-[10.5px]
+                           font-medium text-nc-txt transition-colors hover:border-nc-brand/60
+                           hover:text-nc-brand disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {elevenBusy ? i18n.t('usage.elevenRefreshing') : i18n.t('usage.refreshEleven')}
+                  </button>
+                </div>
+                {#if elevenProbeNote}
+                  <p role="status" class="mt-2 text-[11px] text-nc-mut">{elevenProbeNote}</p>
+                {/if}
               {/if}
             </div>
 
@@ -357,26 +428,34 @@
                 </p>
               {/if}
 
-              <table class="mt-3 w-full border-collapse text-[11.5px]">
-                <thead>
-                  <tr class="text-left text-nc-mut-2">
-                    <th class="pb-1 font-medium">{i18n.t('usage.model')}</th>
-                    <th class="pb-1 font-medium">RPM</th>
-                    <th class="pb-1 font-medium">RPD</th>
-                    <th class="pb-1 font-medium">TPM</th>
-                  </tr>
-                </thead>
-                <tbody class="text-nc-mut tabular-nums">
-                  {#each GROQ_PLAN as row (row.model)}
-                    <tr class="border-t border-nc-line/70">
-                      <td class="py-1 pr-2 font-mono text-[11px] text-nc-txt">{row.model}</td>
-                      <td class="py-1">{row.rpm}</td>
-                      <td class="py-1">{row.rpd}</td>
-                      <td class="py-1">{row.tpm}</td>
+              <div class="mt-3 overflow-x-auto">
+                <table class="w-full border-collapse text-[11.5px]">
+                  <thead>
+                    <tr class="text-left text-nc-mut-2">
+                      <th class="pb-1 font-medium">{i18n.t('usage.model')}</th>
+                      <th class="pb-1 font-medium">RPM</th>
+                      <th class="pb-1 font-medium">RPD</th>
+                      <th class="pb-1 font-medium">TPM</th>
+                      <th class="pb-1 font-medium">TPD</th>
+                      <th class="pb-1 font-medium">ASH</th>
+                      <th class="pb-1 font-medium">ASD</th>
                     </tr>
-                  {/each}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody class="text-nc-mut tabular-nums">
+                    {#each GROQ_PLAN as row (row.model)}
+                      <tr class="border-t border-nc-line/70">
+                        <td class="py-1 pr-2 font-mono text-[11px] text-nc-txt">{row.model}</td>
+                        <td class="py-1">{row.rpm}</td>
+                        <td class="py-1">{row.rpd}</td>
+                        <td class="py-1">{row.tpm}</td>
+                        <td class="py-1">{row.tpd}</td>
+                        <td class="py-1">{row.ash}</td>
+                        <td class="py-1">{row.asd}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
               <p class="mt-2 text-[11px] text-nc-mut-2">{i18n.t('usage.planNote')}</p>
             </div>
 

@@ -46,7 +46,7 @@ type Config struct {
 	// them in the keys.local.env overlay, comma-joined into one variable).
 	// Empty means ElevenLabs is out and transcription runs Groq-only.
 	ElevenAPIKeys []string
-	// ElevenModel is the ElevenLabs STT model id (scribe_v1, scribe_v2, ...).
+	// ElevenModel is the ElevenLabs STT model id (scribe_v3, scribe_v2, ...).
 	ElevenModel string
 	// GeminiAPIKey and friends enable the analysis pipeline.
 	GeminiAPIKey string
@@ -154,7 +154,7 @@ func Load(envPath string) (*Config, error) {
 		GroqMaxChunkMB: pickInt(get("GROQ_MAX_CHUNK_MB"), 15),
 		GroqChat:       get("GROQ_CHAT_MODEL"),
 		ElevenAPIKeys:  parseKeyList(key("ELEVENLABS_API_KEYS")),
-		ElevenModel:    pick(get("ELEVENLABS_STT_MODEL"), "scribe_v1"),
+		ElevenModel:    pick(get("ELEVENLABS_STT_MODEL"), "scribe_v3"),
 		GeminiAPIKey:   key("GEMINI_API_KEY"),
 		GeminiModel:    pick(get("GEMINI_MODEL"), "gemini-2.5-flash"),
 		TranscribeMode: normalizeMode(get("TRANSCRIBE_MODE")),

@@ -209,3 +209,25 @@ test('command palette open effect uses untrack around open()', () => {
   );
   assert.match(palette, /import \{ untrack \} from 'svelte'/, 'untrack must be imported');
 });
+
+// M-004: open-in-browser from a tool panel navigates before BrowserView mounts.
+test('a pre-mount navigation is deferred and replayed, never sent as a refused show', () => {
+  const store = read('./stores/browser.svelte.ts');
+  const view = read('./components/browser/BrowserView.svelte');
+  assert.match(
+    store,
+    /if \(!this\.viewOpen\) \{[\s\S]{0,200}this\.deferredShow =/,
+    'nudge must hold the show while the view is not open'
+  );
+  assert.match(
+    store,
+    /showActive\(\): void \{[\s\S]{0,500}const deferred = this\.deferredShow;/,
+    'showActive must replay the held navigation after mount'
+  );
+  assert.match(
+    view,
+    /await browserSetViewOpen\(true\);\s*if \(dead\) return;\s*browser\.markViewOpen\(\);/,
+    'the gate opens only after Rust acknowledges view_open'
+  );
+  assert.match(view, /browser\.markViewClosed\(\);/, 'unmount must close the gate');
+});

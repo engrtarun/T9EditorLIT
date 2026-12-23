@@ -38,7 +38,7 @@ const (
 
 // ElevenClient talks to ElevenLabs Scribe through a pool of accounts.
 type ElevenClient struct {
-	// Model is the STT model id ("scribe_v1", "scribe_v2", ...).
+	// Model is the STT model id ("scribe_v3", "scribe_v2", ...).
 	Model string
 	// URL is the transcribe endpoint; SubURL the subscription endpoint the
 	// probe uses. Both overridable for tests.

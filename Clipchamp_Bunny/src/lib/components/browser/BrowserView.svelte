@@ -89,6 +89,7 @@
     void (async () => {
       await browserSetViewOpen(true);
       if (dead) return;
+      browser.markViewOpen();
       // The strip is metadata; the page is the product. A storage read that
       // never settles used to hold this chain forever: the tab sat on
       // "khul raha hai…" and only the reload button (which calls `nudge`
@@ -164,6 +165,10 @@
       // the editor is open. Nothing page-live survives the view. The Ctrl+H
       // panel starts closed next time, like Firefox's own history sidebar.
       browser.historyOpen = false;
+      // Closed from the frontend's point of view before Rust even hears
+      // about it: any navigation ticked during unmount is deferred, not
+      // sent as a doomed browser_show.
+      browser.markViewClosed();
       // Tell Rust first, then sweep: a queued `browser_show` from the mount
       // chain must be refused, not turned into a page over the dashboard.
       void browserSetViewOpen(false);
