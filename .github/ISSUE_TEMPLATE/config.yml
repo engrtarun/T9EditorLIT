@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Mandatory GitHub Issues workflow (AGENTS.md §17)
+    url: https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md
+    about: Read the mandatory issue workflow before opening a bug, feature, or task.

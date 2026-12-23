@@ -155,6 +155,40 @@
   in `ui-invariants.test.ts`.
 - **Status:** FIXED
 
+### M-005 - Work could be shipped with no GitHub issue tracking at all
+
+- **Date:** 2026-12-23
+- **Agent:** opencode/deepseek-v4.1-flash-free
+- **Area:** `AGENTS.md`, `.github/ISSUE_TEMPLATE/`, `.opencode/skill/github-issues/`,
+  GitHub Issues
+- **Symptom:** features, bugs, and chores were tracked only in chat, `TODO.md`,
+  and docs; the repository Issues page had no issues, only default labels, and
+  no milestones. An agent could edit and ship without ever touching GitHub
+  Issues.
+- **Root cause:** no mandatory issue rule in `AGENTS.md`, no issue forms or
+  label/milestone taxonomy, no issue-management skill, and no guard test. The
+  only reference was "GitHub access is already there" in §12, which explained
+  CI/artifacts but not work tracking.
+- **How it was found:** audited at the user's request; GitHub API showed zero
+  issues (`is:issue`), ten default labels, no milestones, and no
+  `.github/ISSUE_TEMPLATE/` directory.
+- **Fix:** added top-of-file "no issue, no work" callout and §17 in `AGENTS.md`;
+  added `docs/GITHUB_ISSUES_WORKFLOW.md` with official GitHub Docs citations and
+  pitfalls; added bug/feature/task YAML issue forms with blank issues disabled;
+  seeded area/priority/triage/blocked labels and the `v0.2.x hardening`
+  milestone; added the MIT `github-issues` skill from `github/awesome-copilot`
+  adapted to OpenCode MCP + PowerShell REST (no `gh` CLI); required
+  `Issue #<n>` in deploy work orders and added a guard test.
+- **Prevention rule:** search existing issues, create/reuse a typed, labelled,
+  milestoned issue **before** editing files; link `Refs #<n>` / `Closes #<n>`
+  in commits and `Issue #<n>` in deploy `-Task`; close only with verification
+  evidence; never paste secrets into issues.
+- **Guard test:** `agent-workflow.test.ts`
+  (`AGENTS.md keeps the mandatory no-issue-no-work rule`,
+  `issue forms exist, set types, and disable blank issues`,
+  `github-issues skill and workflow guide are installed`).
+- **Status:** FIXED
+
 ---
 
 ## Open items

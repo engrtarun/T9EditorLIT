@@ -1,0 +1,81 @@
+name: Bug report
+description: Something is broken or behaves differently than expected.
+title: "[Bug] "
+type: bug
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No issue, no work.** Search existing issues first and keep one bug per issue.
+        Never paste API keys, tokens, `.env` values, or personal data. Redact logs and screenshots.
+
+        See [AGENTS.md §17](https://github.com/engrtarun/T9EditorLIT/blob/main/AGENTS.md) and the
+        [issue workflow](https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md).
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and its impact on the user.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps so another agent can reproduce it.
+      placeholder: |
+        1. Open...
+        2. Click...
+        3. See...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead, including any error text.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Pick the lane that owns this bug. Apply the matching area label after creation.
+      options:
+        - app
+        - daemon
+        - browser
+        - deploy
+        - ci
+        - docs
+        - skills
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Installed build / version
+      description: From build.json or the app's About/Update dialog (for example ci-cee74fa, app 0.2.0).
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Commands, logs, screenshots, or browser-diag lines. Redact secrets first.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing open and closed issues and did not find a duplicate.
+          required: true
+        - label: I removed API keys, tokens, and personal data from this report.
+          required: true

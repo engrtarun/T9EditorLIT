@@ -84,6 +84,7 @@ transcriber, account pool), `keypool.go`, `merge.go` (per-chunk Groq + Scribe re
 → Gemini reconciliation, default `accuracy` mode), tests `eleven_test.go`,
 `keypool_test.go`, `merge_test.go`. Installed `keys.local.env` me ElevenLabs key
 configured hai (`eleven.pool.json` bhi hai). **Par:**
+
 - App ka default model abhi bhi `scribe_v1` hai (`ELEx...` env se override hota hai).
   Dec 2026 docs ke mutabik `scribe_v1` deprecated/outclassed hai; latest `scribe_v3`
   (Scribe v2 bhi) available hai.
@@ -119,17 +120,17 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 
 ## 3. Aaj repo me kya sach me maujood hai (verified 2026-12-23)
 
-| Cheez | Aaj status |
-|---|---|
-| Installed app | `ci-7addd32`, Dec 1 2026, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`) |
-| Working tree | clean; latest commit `3e5097d` |
-| API usage gauge/keys | Done + shipped; files/routes present |
-| `docs/EDGE_CASES_40.md` | Tracked, 3074 lines, 62 cases, Part 1 + Part 2 + Part 3 + Part 4 |
-| Cases 11–20 | Part 3 — implemented (per-language badge, translate, language pin, fonts/dir, music verdict, adaptive threshold, protect pin, etc.) |
-| Cases 21–40 | Part 4 — implemented (gap tiers, crosstalk, tags, loop collapse, retakes, remux gate, bloat/VFR/color report, lexicon, shape strip, etc.) |
-| ElevenLabs + Groq + Gemini ensemble | Code present (`accuracy` default), key pool present |
-| ElevenLabs default model | `scribe_v1` — docs ke hisaab se purana/deprecated |
-| TODO §7 browser ElevenLabs flow | **open** (reported broken) |
+| Cheez                               | Aaj status                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Installed app                       | `ci-7addd32`, Dec 1 2026, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`)                                                  |
+| Working tree                        | clean; latest commit `3e5097d`                                                                                                            |
+| API usage gauge/keys                | Done + shipped; files/routes present                                                                                                      |
+| `docs/EDGE_CASES_40.md`             | Tracked, 3074 lines, 62 cases, Part 1 + Part 2 + Part 3 + Part 4                                                                          |
+| Cases 11–20                         | Part 3 — implemented (per-language badge, translate, language pin, fonts/dir, music verdict, adaptive threshold, protect pin, etc.)       |
+| Cases 21–40                         | Part 4 — implemented (gap tiers, crosstalk, tags, loop collapse, retakes, remux gate, bloat/VFR/color report, lexicon, shape strip, etc.) |
+| ElevenLabs + Groq + Gemini ensemble | Code present (`accuracy` default), key pool present                                                                                       |
+| ElevenLabs default model            | `scribe_v1` — docs ke hisaab se purana/deprecated                                                                                         |
+| TODO §7 browser ElevenLabs flow     | **open** (reported broken)                                                                                                                |
 
 **Implement hone ke bawajood honest gaps (docs me likhe):**
 
@@ -171,6 +172,7 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 ## 4. Provider limits — Dec 2026 me kya badla (official docs)
 
 > Sources (fetched 2026-12-23):
+>
 > - Groq rate limits: https://console.groq.com/docs/rate-limits
 > - Gemini rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
 > - ElevenLabs models: https://elevenlabs.io/docs/models

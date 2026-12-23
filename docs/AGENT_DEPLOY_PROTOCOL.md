@@ -90,7 +90,7 @@ Every deploy must answer these fields **before any build starts**:
 | -------- | ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Agent    | `-Agent`      | 2–64 chars, who is deploying                                     | `opencode`                                                            |
 | Model    | `-Model`      | exact `provider/model` id, 3–120 chars                           | `opencode/deepseek-v4.1-flash-free`                                   |
-| Task     | `-Task`       | 8–200 chars, what changes                                        | `fix the export button after a successful export`                     |
+| Task     | `-Task`       | 8-200 chars, what changes; **must include `Issue #<n>`**         | `Issue #2 - fix the export button after a successful export`          |
 | Why      | `-Why`        | 15–2000 chars, why it matters                                    | `the button stays disabled, so the same cut cannot be exported twice` |
 | ETA      | `-EtaMinutes` | 1–480, honest build+install+verify estimate, excludes queue wait | `25`                                                                  |
 | Scope    | `-Scope`      | `app`, `go`, `both`, `docs`; default `app`                       | `both`                                                                |
@@ -100,7 +100,8 @@ Every deploy must answer these fields **before any build starts**:
 `tools\sarkariShip.ps1` is a wrapper around this form, not a way around it.
 It has **no default ETA** either: pass `-EtaMinutes` explicitly. `deploy.ps1
 -Fast` skips questions only; it never supplies a missing task, reason, ETA,
-agent or model.
+agent or model. The work order is invalid without the GitHub issue reference
+required by `AGENTS.md` §17.
 
 Also recorded automatically:
 
@@ -467,7 +468,9 @@ Get-Content (Join-Path $env:LOCALAPPDATA 'T9EditorLIT\deploy\logs\t9cloud.err.lo
 ## 8. Rules for agents (non-negotiable)
 
 1. **Create the work order first.** No build/install before `request` returns a
-   work id. `deploy.ps1` enforces this; do not bypass it.
+   work id. `deploy.ps1` enforces this; do not bypass it. The work order's
+   `-Task` must include `Issue #<n>` and the issue must carry type, area,
+   priority, and milestone per `AGENTS.md` §17.
 2. **One deploy at a time.** The ledger and `deploy.lock` enforce it. Do not
    run a second `deploy.ps1` or `tauri build` in parallel.
 3. **Never start the repository exe as the user-facing app.** The installed
@@ -520,6 +523,7 @@ Get-Content (Join-Path $env:LOCALAPPDATA 'T9EditorLIT\deploy\logs\t9cloud.err.lo
 ### Agent checklist
 
 ```text
+[ ] My task includes the GitHub issue reference (`Issue #<n>`) and its labels/milestone are set.
 [ ] I know the exact model id my runtime reports.
 [ ] My task and why are specific enough for a human to understand.
 [ ] My ETA includes build + install + verify, not queue wait.
@@ -529,6 +533,7 @@ Get-Content (Join-Path $env:LOCALAPPDATA 'T9EditorLIT\deploy\logs\t9cloud.err.lo
 [ ] The ledger says shipped (or I recorded failed with the real error).
 [ ] If staged, I told the user to click Update.
 [ ] I ran deploy.ps1 -Doctor and it passes.
+[ ] I posted verification evidence on the GitHub issue before closing it.
 ```
 
 ### What to tell the owner while you are waiting
@@ -597,8 +602,10 @@ does not have the change — no matter what a chat message says.
 
 ## 10. Related documents
 
-- [`AGENTS.md`](../AGENTS.md) — repository rules, tech stack, banned tools
-- [`Clipchamp_Bunny/docs/MEMORY.md`](../Clipchamp_Bunny/docs/MEMORY.md) — app
+- [`AGENTS.md`](../AGENTS.md) - repository rules, tech stack, banned tools
+- [`docs/GITHUB_ISSUES_WORKFLOW.md`](GITHUB_ISSUES_WORKFLOW.md) - mandatory
+  GitHub Issues workflow, labels, milestones, and pitfalls
+- [`Clipchamp_Bunny/docs/MEMORY.md`](../Clipchamp_Bunny/docs/MEMORY.md) - app
   architecture and gotchas
-- [`docs/TELEGRAM_INTEGRATION_T_DUBBER.md`](TELEGRAM_INTEGRATION_T_DUBBER.md) —
+- [`docs/TELEGRAM_INTEGRATION_T_DUBBER.md`](TELEGRAM_INTEGRATION_T_DUBBER.md) -
   Telegram vault logic

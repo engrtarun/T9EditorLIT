@@ -2,6 +2,14 @@
 
 Welcome, AI Agent. Read this document before inspecting, modifying, or generating any code in this repository.
 
+> **STOP — mandatory GitHub Issues rule (no issue, no work):** Before touching
+> any file, creating a commit, or starting a deploy work order, search the repo
+> Issues and create/reuse a tracked issue with its issue type, area label,
+> priority label, and milestone. Full contract: §17 and
+> [`docs/GITHUB_ISSUES_WORKFLOW.md`](docs/GITHUB_ISSUES_WORKFLOW.md). This
+> applies to every change, including docs, one-line fixes, chores, skills, and
+> emergency deploys. There is no exception.
+
 ---
 
 ## 1. The Core Constraint: Zero-RAM Footprint
@@ -83,6 +91,10 @@ If editing Go code:
 ```bash
 cd go && gofmt -l . && go vet ./... && go test ./...
 ```
+
+Issue tracking is part of verification: the GitHub issue for this work must be
+linked in the commit (`Refs #<n>` / `Closes #<n>`) and updated with the checks
+and evidence before you hand over. See §17.
 
 ---
 
@@ -531,6 +543,15 @@ ask, and you do not need to install anything.
 | Actions artifact API       | works with the token (without it, the API answers 404 even for a public repository) |
 | `gh` CLI                   | **not installed** - the API and `git` cover everything the pipeline needs           |
 
+### Issues are mandatory
+
+Every piece of work starts with a GitHub issue in `engrtarun/T9EditorLIT` and
+ends with its evidence and closure — see §17. Use the GitHub MCP tools
+(`search_issues`, `list_issues`, `issue_read`, `issue_write`,
+`add_issue_comment`, `sub_issue_write`) or the REST API with
+`$env:GITHUB_TOKEN`; the `gh` CLI is not installed. Never print tokens or paste
+`.env` contents into an issue. Blank issues are disabled in the issue forms.
+
 ### Reading a CI run
 
 ```powershell
@@ -639,6 +660,11 @@ Rules:
 - **Do not enable more than 2 extra skills per task**, and turn them off when
   the task ends. Context budget is 8000 tokens (`bun $wh budget`).
 
+Repo-local skills live in `.opencode/skill/` and are committed with the repo:
+`github-issues` (mandatory with §17), `agent-mistake-ledger`, and
+`t9-release-notes`. Load `github-issues` before creating, updating, or closing
+an issue.
+
 ---
 
 ## 15. What's New — no stale notes, ever (STRICT)
@@ -675,7 +701,7 @@ set of notes bound to the exact staged `buildId` they were written from.
    computed relative to the running build's position in the bundle
    (newest-first), never the raw head of `older`.
 
-### 16. Mistake ledger — galtiya record karo, chhupao nahi
+## 16. Mistake ledger - galtiya record karo, chhupao nahi
 
 Agents do not hide mistakes; they write them down so others learn. Canonical
 file: `docs/AGENT_MISTAKES.md`. Skill: `agent-mistake-ledger`.
@@ -688,3 +714,96 @@ file: `docs/AGENT_MISTAKES.md`. Skill: `agent-mistake-ledger`.
   `ui-invariants.test.ts`. A rule that is only prose rots; a rule that is a test
   stays true.
 - Never delete an entry. If wrong, mark `SUPERSEDED by M-XXX` with why.
+
+---
+
+## 17. GitHub Issues — mandatory for every piece of work (STRICT)
+
+> **No issue, no work.** Every change in this repository — feature, bug fix,
+> docs, chore, skill, CI, deploy, research, or a one-line emergency fix — must
+> be tracked by a GitHub issue in `engrtarun/T9EditorLIT` before any file is
+> edited, committed, or shipped. "Main ne issue baad me bana dunga" is not
+> allowed; an issue created after the work is a defect.
+
+This is enforced by the top-of-file callout, the issue forms in
+`.github/ISSUE_TEMPLATE/` (blank issues are disabled), the `github-issues`
+skill (`.opencode/skill/github-issues/SKILL.md`), and the guard test in
+`Clipchamp_Bunny/src/lib/agent-workflow.test.ts`. Do not disable, delete, or
+bypass any of them.
+
+### 17.1 The workflow — follow in order
+
+1. **Search first.** Search open and closed issues for the same problem:
+   `repo:engrtarun/T9EditorLIT is:issue ...` via MCP `search_issues` /
+   `list_issues` or `GET /search/issues?q=...`. Reuse an existing issue; never
+   open a duplicate. If an existing issue is closed and the problem is back,
+   reopen it with new evidence instead of starting a second thread.
+2. **Create or reuse one issue before editing files.** Use the matching form:
+   bug (`type: bug`), feature/enhancement (`type: feature`), or task/chore
+   (`type: task`). Every issue must have:
+   - a specific title (under ~72 characters, no vague "fix app");
+   - a concrete problem/objective and scope;
+   - acceptance criteria as checkable items;
+   - one **issue type** (`Bug`, `Feature`, or `Task` — already enabled in this
+     repo; do not add duplicate `bug`/`enhancement` type labels);
+   - one **area label** (`area:app`, `area:daemon`, `area:browser`,
+     `area:deploy`, `area:ci`, `area:docs`, or `area:skills`);
+   - one **priority label** (`priority:high`, `priority:medium`, or
+     `priority:low`);
+   - one **milestone** (`v0.2.x hardening` now; or the next release milestone
+     when one exists).
+3. **Start and keep it updated.** Link related issues/sub-issues. Comment when
+   scope, blockers, or evidence change; add `blocked` only when a real
+   dependency exists. Never paste API keys, tokens, `.env` values, session
+   files, or personal data into an issue — redact logs and screenshots.
+4. **Reference the issue in the work.** Commit messages and PR descriptions
+   must include `Refs #<n>` while work is in progress or `Closes #<n>` when it
+   completes. Deploy work orders must put `Issue #<n>` in the `-Task` text
+   (`sarkariShip.ps1` / `deploy.ps1`); a work order without an issue reference
+   is invalid and must not be shipped. For PRs, closing keywords only auto-close
+   when the PR targets `main` (the default branch).
+5. **Close only with evidence.** Close through `Closes #<n>` on merge or add a
+   final comment with: what changed, the commit/build id, checks/tests run,
+   installed-app verification when the desktop app changed, and any remaining
+   risk. Use "closed as not planned" for duplicates/wontfix, and link the
+   canonical issue for duplicates. A closed issue without evidence is not done.
+
+### 17.2 Label, type, and milestone taxonomy
+
+| Dimension | Use                                       | Values                                                                                          |
+| --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Type      | GitHub issue type (preferred over labels) | `Bug`, `Feature`, `Task`                                                                        |
+| Area      | Label (pick exactly one)                  | `area:app`, `area:daemon`, `area:browser`, `area:deploy`, `area:ci`, `area:docs`, `area:skills` |
+| Priority  | Label (pick exactly one)                  | `priority:high`, `priority:medium`, `priority:low`                                              |
+| Triage    | Label (temporary)                         | `needs-triage` — remove once type, area, priority, milestone are set                            |
+| Blocker   | Label (temporary)                         | `blocked` — explain the dependency in a comment                                                 |
+| Milestone | Milestone (pick one)                      | current release/hardening milestone, e.g. `v0.2.x hardening`                                    |
+
+- Status is **not** a label. Use open/closed, issue status, linked PR state, and
+  the milestone/project. Never create `in-progress`, `done`, or `todo` labels.
+- Labels and milestones are created/managed through the GitHub API (MCP or
+  REST) and are listed in [`docs/GITHUB_ISSUES_WORKFLOW.md`](docs/GITHUB_ISSUES_WORKFLOW.md).
+- One issue per outcome. If a request has several independent outcomes, create
+  sub-issues (or separate issues) rather than one giant checklist.
+
+### 17.3 Mistakes that are not allowed
+
+- Creating an issue after the work is already done just to tick a box.
+- Duplicate issues or vague one-line issues with no acceptance criteria.
+- Using labels as a status board, or slapping both `bug` and `enhancement` on
+  an issue when its type already says what it is.
+- Closing an issue with "done" but no commit/build id, test result, or
+  installed-app evidence.
+- Leaving an issue open and stale while work is in flight; or silently dropping
+  it instead of labelling `blocked` / closing as not planned.
+- Pasting secrets, tokens, API keys, or `.env` contents into issues/comments.
+- Linking a PR with `Closes #N` while targeting a non-default branch — GitHub
+  ignores the keyword and nothing auto-closes.
+
+### 17.4 How to do it without `gh` CLI
+
+`gh` is not installed here. Use the GitHub MCP tools in OpenCode (`github`
+namespace) or the REST API in PowerShell with `$env:GITHUB_TOKEN`. Exact
+commands, REST snippets, issue forms, and the research-backed workflow are in
+[`docs/GITHUB_ISSUES_WORKFLOW.md`](docs/GITHUB_ISSUES_WORKFLOW.md). Load the
+`github-issues` skill before creating/updating issues.

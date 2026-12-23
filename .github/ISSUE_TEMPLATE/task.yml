@@ -1,0 +1,74 @@
+name: Task or chore
+description: Track maintenance, docs, refactors, skills, CI, deploy, or research work.
+title: "[Task] "
+type: task
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No issue, no work.** Search existing issues first and keep one outcome per issue.
+        Never paste API keys, tokens, `.env` values, or personal data.
+
+        See [AGENTS.md §17](https://github.com/engrtarun/T9EditorLIT/blob/main/AGENTS.md) and the
+        [issue workflow](https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md).
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What needs to be accomplished and why?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and details
+      description: Files, modules, commands, constraints, and what is out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable outcomes that prove the task is done.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Pick the lane that owns this task. Apply the matching area label after creation.
+      options:
+        - app
+        - daemon
+        - browser
+        - deploy
+        - ci
+        - docs
+        - skills
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and blockers
+      description: Related issues, sub-issues, or external inputs. Apply the blocked label only when a real blocker exists.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Verification plan
+      description: Commands, checks, or installed-app evidence that will prove completion.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing open and closed issues and did not find a duplicate.
+          required: true
+        - label: I removed API keys, tokens, and personal data from this work item.
+          required: true
