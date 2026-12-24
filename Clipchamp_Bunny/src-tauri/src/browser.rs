@@ -37,11 +37,12 @@
 //!                           exports) was saved by WebView2 itself
 //!                                                       { url, path, success }
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::webview::{
@@ -67,6 +68,17 @@ pub(crate) fn diag(msg: &str) {
     };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
+    }
+    // Bounded file: at 4 MB the log is rotated once (the old copy is kept
+    // as `.1` for post-mortem). Ungrown rotation lets a heartbeat bug —
+    // 108k lines in one week — fill the disk without anyone noticing.
+    const MAX_BYTES: u64 = 4 * 1024 * 1024;
+    if let Ok(meta) = std::fs::metadata(&path)
+        && meta.len() >= MAX_BYTES
+    {
+        let backup = path.with_extension("log.1");
+        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::rename(&path, &backup);
     }
     let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) else {
         return;
@@ -305,6 +317,17 @@ pub struct BrowserState {
     /// switch, and never to push a parked page back to NORMAL. The set is how
     /// the next show knows whether a wake-up call is owed at all.
     dimmed: Mutex<HashSet<String>>,
+    /// Tab id -> when `browser_shim.js` last said anything. The bridge is
+    /// page-side and can break without an error (WebView2Feedback#5239:
+    /// some origin trials swallow `postMessage` after it is accepted), so
+    /// this timestamp is what lets the post-navigation probe below report a
+    /// dead bridge in diag instead of the tab silently losing keys, media
+    /// reports and SPA URL updates.
+    shim_seen: Mutex<HashMap<String, Instant>>,
+    /// Tab id -> when the last main-frame navigation started. The probe
+    /// compares this against `shim_seen`: a document that finished loading
+    /// with no message from its shim is a broken bridge, not a quiet page.
+    shim_nav: Mutex<HashMap<String, Instant>>,
 }
 
 impl Default for BrowserState {
@@ -317,6 +340,8 @@ impl Default for BrowserState {
             parked: AtomicBool::new(false),
             view_open: AtomicBool::new(false),
             dimmed: Mutex::new(HashSet::new()),
+            shim_seen: Mutex::new(HashMap::new()),
+            shim_nav: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -376,7 +401,15 @@ static EXTENSIONS_REPORTED: AtomicBool = AtomicBool::new(false);
 /// sits on its loading placeholders until a hard reload. This app never
 /// wants occlusion throttling: a hidden page in it is either parked at 1×1
 /// (pinned tabs, deliberately kept awake) or destroyed outright.
-const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,MediaSessionService,HardwareMediaKeyHandling,CalculateNativeWinOcclusion --autoplay-policy=no-user-gesture-required";
+///
+/// `origin-trial-disabled-features=DocumentPolicyIncludeJSCallStacksInCrashReports`
+/// is the workaround for WebView2Feedback#5239: while that Chromium origin
+/// trial (active M133–M135, YouTube triggered it) is on, `postMessage`
+/// from the page is accepted and then dropped on the floor — so the shim
+/// loses keys, media reports and SPA URLs with no error anywhere. The flag
+/// is a no-op on runtimes where the trial is gone, and cheap insurance on
+/// ones where it (or a sibling trial) comes back.
+const TAB_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,MediaSessionService,HardwareMediaKeyHandling,CalculateNativeWinOcclusion --origin-trial-disabled-features=DocumentPolicyIncludeJSCallStacksInCrashReports --autoplay-policy=no-user-gesture-required";
 
 /// The dedicated WebView2 profile for page webviews.
 ///
@@ -699,6 +732,15 @@ fn wake_webview<R: Runtime>(app: &tauri::AppHandle<R>, webview: &Webview<R>) {
 /// The tab id comes from the webview closure, never from the payload: a page
 /// can only act as the tab it is.
 fn handle_shim_message<R: Runtime>(app: &tauri::AppHandle<R>, id: &str, raw: &str) {
+    // Any message at all proves the bridge is alive, even one this function
+    // cannot parse: recorded before parsing so a malformed payload still
+    // counts as "the tab has been heard from" for the post-nav probe.
+    {
+        let state = app.state::<BrowserState>();
+        if let Ok(mut seen) = state.shim_seen.lock() {
+            seen.insert(id.to_string(), Instant::now());
+        }
+    }
     let Ok(msg) = serde_json::from_str::<ShimMessage>(raw) else {
         return;
     };
@@ -1411,6 +1453,17 @@ pub async fn browser_hide(app: tauri::AppHandle, id: String) -> Result<(), Strin
     if let Ok(mut set) = app.state::<BrowserState>().pinned.lock() {
         set.remove(&id);
     }
+    // The bridge timestamps belong to the tab too — a session that opens and
+    // closes hundreds of tabs must not grow two maps forever.
+    {
+        let st = app.state::<BrowserState>();
+        if let Ok(mut seen) = st.shim_seen.lock() {
+            seen.remove(&id);
+        }
+        if let Ok(mut nav) = st.shim_nav.lock() {
+            nav.remove(&id);
+        }
+    }
     let label = label_for(&id);
     let was_fullscreen = app
         .state::<BrowserState>()
@@ -1989,6 +2042,46 @@ fn build_tab_webview<R: Runtime>(
                 return true;
             }
             diag(&format!("event nav {} -> {target}", nav_id));
+            {
+                let st = nav_app.state::<BrowserState>();
+                if let Ok(mut nav) = st.shim_nav.lock() {
+                    nav.insert(nav_id.clone(), Instant::now());
+                }
+            }
+            // The bridge can die without anything throwing: WebView2
+            // accepts the page's postMessage and never delivers it
+            // (WebView2Feedback#5239, origin trials on youtube.com). The
+            // shim announces itself once per document, so twelve seconds
+            // after a navigation either that hello (or any later message)
+            // arrived — or diag says so out loud instead of the tab
+            // quietly going deaf.
+            let probe_app = nav_app.clone();
+            let probe_id = nav_id.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(12));
+                let st = probe_app.state::<BrowserState>();
+                let nav = st
+                    .shim_nav
+                    .lock()
+                    .ok()
+                    .and_then(|m| m.get(&probe_id).copied());
+                let seen = st
+                    .shim_seen
+                    .lock()
+                    .ok()
+                    .and_then(|m| m.get(&probe_id).copied());
+                // 3s of slack: the shim's hello runs at document-start and
+                // may land just before this navigation is recorded.
+                let heard = match (nav, seen) {
+                    (Some(nav), Some(seen)) => seen + Duration::from_secs(3) >= nav,
+                    _ => false,
+                };
+                if !heard {
+                    diag(&format!(
+                        "shim silent {probe_id} -> no page message since nav (bridge broken? WebView2Feedback#5239)"
+                    ));
+                }
+            });
             let _ = nav_app.emit(
                 "browser:nav",
                 NavPayload {

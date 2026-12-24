@@ -26,15 +26,40 @@
   if (window.__t9Shim) return;
   window.__t9Shim = true;
 
-  const bridge = window.chrome && window.chrome.webview;
-  if (!bridge || typeof bridge.postMessage !== 'function') return;
+  /* The bridge is re-probed on every send, never captured once and trusted:
+   * WebView2's messaging can be accepted and then dropped with no error
+   * (MicrosoftEdge/WebView2Feedback#5239 — some YouTube origin trials do
+   * this), and some pages redefine `window.chrome` outright. A missing
+   * bridge must also be LOUD, not a silent no-op: one console warning, and
+   * the page-side jobs below (ad prune, URL hooks, media report) still get
+   * installed so they work the moment the bridge comes back.
+   */
+  let bridge = window.chrome && window.chrome.webview;
+  let bridgeWarned = false;
   const send = (msg) => {
+    if (!bridge || typeof bridge.postMessage !== 'function') {
+      bridge = window.chrome && window.chrome.webview;
+      if (!bridge || typeof bridge.postMessage !== 'function') {
+        if (!bridgeWarned) {
+          bridgeWarned = true;
+          console.warn(
+            '[t9] chrome.webview bridge missing — page→host messages dropped (WebView2Feedback#5239?)'
+          );
+        }
+        return;
+      }
+    }
     try {
       bridge.postMessage(JSON.stringify(msg));
     } catch (e) {
       /* the webview is tearing down */
     }
   };
+
+  /* One hello per document: Rust waits for it after each navigation and
+   * writes "shim silent <tab>" to diag when it never arrives — the only way
+   * a broken bridge shows up on the host side at all. */
+  send({ t9: 'hello', url: location.href });
 
   /* ── SPA URL changes ─────────────────────────────────────────────────
    * YouTube moves from one video to the next with history.pushState: the
@@ -461,6 +486,31 @@
       };
     } catch (e) {
       /* a page that locked JSON.parse: ads stay, everything else works */
+    }
+    /* The first load never goes through JSON.parse: the watch page ships
+     * `var ytInitialPlayerResponse = {...}` inline (measured: 0 inline
+     * JSON.parse, adPlacements present). A property setter catches that
+     * assignment too — V8 runs a global `var x = ...` against an existing
+     * window accessor — so the ad keys are gone before the player reads
+     * them and no ad request is ever fired to be blocked (the blocked
+     * request is what YouTube reads as "adblocker on"). */
+    try {
+      let initial;
+      Object.defineProperty(window, 'ytInitialPlayerResponse', {
+        configurable: true,
+        get() {
+          return initial;
+        },
+        set(value) {
+          try {
+            initial = pruneAds(value, 0);
+          } catch (e) {
+            initial = value;
+          }
+        }
+      });
+    } catch (e) {
+      /* the page owns that property: ads stay, everything else works */
     }
   }
 

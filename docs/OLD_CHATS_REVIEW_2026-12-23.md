@@ -125,16 +125,16 @@ Part 2 ke P0/P1/P2 me se kai cheezein abhi bhi khuli hain (neeche §3).
 
 ## 3. Aaj repo me kya sach me maujood hai (verified 2026-12-23)
 
-| Cheez                               | Aaj status                                                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Installed app                       | `ci-cee74fa` (installed 2026-12-23 15:57Z), daemon `go-0f796a3470e1a848`, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`) |
-| Working tree                        | latest commit `b29ba9c` on `main` (do unrelated modified Rust files chhod kar)                                                          |
-| API usage gauge/keys                | Done + shipped; files/routes present; usage panel me Groq Dec 2026 table + ElevenLabs Refresh quotas button (`cee74fa`)                 |
-| `docs/EDGE_CASES_40.md`             | Tracked, 3074 lines, 62 cases, Part 1 + Part 2 + Part 3 + Part 4                                                                          |
-| Cases 11–20                         | Part 3 — implemented (per-language badge, translate, language pin, fonts/dir, music verdict, adaptive threshold, protect pin, etc.)       |
-| Cases 21–40                         | Part 4 — implemented (gap tiers, crosstalk, tags, loop collapse, retakes, remux gate, bloat/VFR/color report, lexicon, shape strip, etc.) |
-| ElevenLabs + Groq + Gemini ensemble | Code present (`accuracy` default), key pool present                                                                                       |
-| ElevenLabs default model            | `scribe_v3` (fixed in `cee74fa`; `ELEVENLABS_STT_MODEL` se override hota hai)                                                             |
+| Cheez                               | Aaj status                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Installed app                       | `ci-cee74fa` (installed 2026-12-23 15:57Z), daemon `go-0f796a3470e1a848`, mode `live` (`%LOCALAPPDATA%\Programs\T9EditorLIT\build.json`)                |
+| Working tree                        | latest commit `b29ba9c` on `main` (do unrelated modified Rust files chhod kar)                                                                          |
+| API usage gauge/keys                | Done + shipped; files/routes present; usage panel me Groq Dec 2026 table + ElevenLabs Refresh quotas button (`cee74fa`)                                 |
+| `docs/EDGE_CASES_40.md`             | Tracked, 3074 lines, 62 cases, Part 1 + Part 2 + Part 3 + Part 4                                                                                        |
+| Cases 11–20                         | Part 3 — implemented (per-language badge, translate, language pin, fonts/dir, music verdict, adaptive threshold, protect pin, etc.)                     |
+| Cases 21–40                         | Part 4 — implemented (gap tiers, crosstalk, tags, loop collapse, retakes, remux gate, bloat/VFR/color report, lexicon, shape strip, etc.)               |
+| ElevenLabs + Groq + Gemini ensemble | Code present (`accuracy` default), key pool present                                                                                                     |
+| ElevenLabs default model            | `scribe_v3` (fixed in `cee74fa`; `ELEVENLABS_STT_MODEL` se override hota hai)                                                                           |
 | TODO §7 browser ElevenLabs flow     | Launcher/browser-open flow fixed + verified on installed app (`cee74fa`, evidence `73083e8`); real upload/transcribe/export working key ke bina blocked |
 
 **Implement hone ke bawajood honest gaps (docs me likhe):**

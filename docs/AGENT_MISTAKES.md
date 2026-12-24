@@ -191,6 +191,75 @@
 
 ---
 
+### M-006 — `media event` diag line logged every 1.5 s heartbeat: 75k of 108k log lines
+
+- **Date:** 2026-12-24
+- **Agent:** opencode/mimo-v2.6-flash-free
+- **Area:** `Clipchamp_Bunny/src-tauri/src/smtc.rs`, `browser.rs` (`diag`)
+- **Symptom:** `browser-diag.log` had 108,147 lines, of which 75,021 were
+  `media event <id> -> playing` — one line per position heartbeat while a
+  video played. Finding a real error in the log meant scrolling past a wall
+  of heartbeats, and the file grew without bound.
+- **Root cause:** the diag line `media event {id} -> {state}` was written on
+  _every_ report from the shim. The shim deliberately sends position updates
+  ~every 1.5 s (for the Windows flyout), so a Rust side that logs each one
+  turns a designed throttle into a log flood.
+- **How it was found:** triaging the new browser issues (#3/#4/#5) — counting
+  line kinds in the log showed media events were 69% of it.
+- **Fix:** extracted the pure helper `is_media_transition(prev, next)` in
+  `smtc.rs`; the diag line now sits behind `if changed`, so only first
+  report / play / pause / title change are logged. `diag()` in `browser.rs`
+  also rotates the log at 4 MB (`browser-diag.log.1` kept for post-mortem).
+- **Prevention rule:** a diag line on a _high-frequency page path_
+  (heartbeat, tick, progress) must be gated on a state transition — never
+  emitted per event. Logging infrastructure must have a size cap.
+- **Guard test:** `browser-bridge-invariants.test.ts`
+  (`media event diag lines are gated on a transition, with tests`,
+  `the diag log rotates and WebView2 messaging stays protected`).
+- **Status:** FIXED
+
+---
+
+### M-007 — YouTube ad prune hooked `JSON.parse` only; the first watch-page load never calls it, and a broken bridge failed silently
+
+- **Date:** 2026-12-24
+- **Agent:** opencode/mimo-v2.6-flash-free
+- **Area:** `Clipchamp_Bunny/src-tauri/src/browser_shim.js`, `browser.rs`
+- **Symptom:** the embedded browser showed YouTube's "disable adblocker",
+  "network error" and "sign in to confirm you're not a bot" flows. The
+  native ad shield logged `ad shield -> 1 blocked (.../ptracking...)`
+  immediately before the sign-in redirect.
+- **Root cause:** two gaps, one page-side and one host-side.
+  1. The ad prune only wrapped `JSON.parse`. A fetched watch page ships its
+     player response **inline** (`var ytInitialPlayerResponse = {...}`,
+     measured: 0 inline `JSON.parse` calls, `adPlacements` present), so the
+     first load kept its ad placements → the player fired the ad/tracking
+     request → our shield 403'd it → YouTube read the blocked request as an
+     adblocker. Separately, the shim captured `window.chrome.webview` once
+     and `return`ed from the whole script when it was missing, and
+     WebView2Feedback#5239 shows `postMessage` can be accepted and dropped
+     with no error — both fail _silently_, so nobody could tell a deaf
+     bridge from a quiet page.
+- **How it was found:** fetching the watch page HTML directly and counting
+  the delivery paths for the player response (issue #3 triage).
+- **Fix:** a `defineProperty` setter on `window.ytInitialPlayerResponse`
+  prunes the inline assignment too (a global `var x = …` runs against an
+  existing window accessor — verified in V8); `send()` re-probes the bridge
+  on every call, warns once in the page console instead of returning
+  silently, and sends a per-document `hello`; Rust records last-message vs
+  last-navigation times and logs `shim silent <tab>` when the hello never
+  arrives; `--origin-trial-disabled-features=DocumentPolicyIncludeJSCallStacksInCrashReports`
+  is added to `TAB_BROWSER_ARGS`.
+- **Prevention rule:** an in-page hook must cover the delivery path the page
+  _actually uses_ — verify by fetching the real page and counting, never by
+  assuming; and any page→host bridge needs a liveness probe on the host
+  side, because "no message" is indistinguishable from "nothing to say".
+- **Guard test:** `browser-bridge-invariants.test.ts` (`shim re-probes the
+bridge…`, `shim prunes the inline YouTube player response…`).
+- **Status:** FIXED
+
+---
+
 ## Open items
 
 - Add a guard test for M-002 (encoding) if it recurs.

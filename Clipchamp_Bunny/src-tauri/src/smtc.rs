@@ -125,6 +125,65 @@ fn snapshot_of(id: &str, report: &MediaReport) -> MediaSnapshot {
     }
 }
 
+/// Whether this report deserves a `media event` line in `browser-diag.log`.
+///
+/// The page repeats the same `playing` report every ~1.5 s for the whole
+/// video; logging each one grew the diag file to 108k lines (75k from this
+/// call alone) and buried real errors. A state change or a new item
+/// (YouTube's next video, an ad ending) is still named, so the transition
+/// trail that proves "a video start cannot freeze the native side" is intact.
+fn is_media_transition(prev: Option<&MediaReport>, next: &MediaReport) -> bool {
+    match prev {
+        None => true,
+        Some(prev) => prev.state != next.state || prev.title != next.title,
+    }
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::{MediaReport, is_media_transition};
+
+    fn report(state: &str, title: &str) -> MediaReport {
+        MediaReport {
+            state: state.to_string(),
+            title: title.to_string(),
+            ..MediaReport::default()
+        }
+    }
+
+    #[test]
+    fn first_report_is_always_logged() {
+        assert!(is_media_transition(None, &report("playing", "Song")));
+    }
+
+    #[test]
+    fn position_heartbeats_are_not_logged() {
+        let prev = report("playing", "Song");
+        let beat = MediaReport {
+            position: 42.0,
+            ..report("playing", "Song")
+        };
+        assert!(!is_media_transition(Some(&prev), &beat));
+    }
+
+    #[test]
+    fn play_pause_and_new_items_are_logged() {
+        let playing = report("playing", "Song");
+        assert!(is_media_transition(
+            Some(&report("none", "")),
+            &playing
+        ));
+        assert!(is_media_transition(
+            Some(&playing),
+            &report("paused", "Song")
+        ));
+        assert!(is_media_transition(
+            Some(&playing),
+            &report("playing", "Next song")
+        ));
+    }
+}
+
 /// Create the session for the main window. Called once from `setup`; a
 /// failure degrades to "no flyout session", never to a broken launch.
 pub fn install<R: Runtime>(app: &tauri::AppHandle<R>) {
@@ -189,7 +248,7 @@ pub fn action<R: Runtime>(app: &tauri::AppHandle<R>, action: &str, value: Option
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::{MediaButtonPayload, MediaReport, MediaSnapshot, snapshot_of};
+    use super::{MediaButtonPayload, MediaReport, MediaSnapshot, is_media_transition, snapshot_of};
     use crate::browser::diag;
 
     use std::collections::{HashMap, HashSet};
@@ -370,9 +429,12 @@ mod win {
 
     pub(super) fn update<R: Runtime>(app: &tauri::AppHandle<R>, id: &str, report: MediaReport) {
         // This runs inside the page's WebMessage handler on the UI thread.
-        // Naming each event here (and the flyout's worker-thread handoff) is
-        // what proves a video starting cannot freeze the native side again.
-        diag(&format!("media event {id} -> {}", report.state));
+        // Naming each transition here (and the flyout's worker-thread
+        // handoff) is what proves a video starting cannot freeze the native
+        // side again. Position heartbeats arrive every ~1.5 s while playing;
+        // logging those grew the diag file to 108k lines (75k of them this
+        // one call), so only a state or item change is named — the heartbeat
+        // path itself is exercised either way.
         let state = app.state::<SmtcState>();
         // The bar is independent of the SMTC session: if `install` failed to
         // get the interop factory, the page can still own media and the
@@ -391,18 +453,24 @@ mod win {
         // are what may re-show the OSD flyout; position heartbeats must
         // never do that, or the card would sit on screen for the whole
         // video instead of five seconds per interaction.
-        let (started, paused_fresh) = state
+        let (started, paused_fresh, changed) = state
             .reports
             .lock()
             .map(|mut reports| {
-                let previous = reports.get(id).map(|last| last.state.clone());
+                let previous = reports.get(id);
+                let changed = is_media_transition(previous, &report);
+                let previous_state = previous.map(|last| last.state.clone());
                 reports.insert(id.to_string(), report.clone());
                 (
-                    kind == "playing" && previous.as_deref() != Some("playing"),
-                    kind == "paused" && previous.as_deref() == Some("playing"),
+                    kind == "playing" && previous_state.as_deref() != Some("playing"),
+                    kind == "paused" && previous_state.as_deref() == Some("playing"),
+                    changed,
                 )
             })
-            .unwrap_or((false, false));
+            .unwrap_or((false, false, true));
+        if changed {
+            diag(&format!("media event {id} -> {}", report.state));
+        }
 
         // One owner. Rules, in order:
         //   1. the current owner keeps it while it is live (paused included:

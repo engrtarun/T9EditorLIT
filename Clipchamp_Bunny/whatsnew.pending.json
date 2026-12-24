@@ -1,29 +1,23 @@
 {
-  "headline": "ElevenLabs ka naya model, quota panel sach batata hai, aur tool se browser bina warning khulta hai",
+  "headline": "YouTube ads ka first-load gap band, log spam khatam, aur 8GB machine ke liye asli video limit",
   "items": [
     {
-      "title": "ElevenLabs STT ab scribe_v3 pe chalta hai",
-      "detail": "Daemon ka default ElevenLabs transcription model ab scribe_v3 hai (pehle deprecated scribe_v1 tha). Keys aur model override pehle ki tarah .env se chalte hain, aur jo existing installs ELEVENLABS_STT_MODEL set kiye bina hain unme naya default apne aap lagta hai.",
-      "reason": "ElevenLabs ne scribe_v1 ko deprecated mark kiya hai; naya account ya future API calls purane model pe bharosa nahi kar sakte.",
-      "surface": "Go daemon (t9cloud) - ElevenLabs transcription"
+      "title": "YouTube ads ab first load par bhi katte hain",
+      "detail": "Watch page ka player response pehle inline (seedha HTML me) aata tha, jise ad-prune pakad nahi paata tha — isliye pehli load par ad/tracking request fire hoti thi aur YouTube 'adblocker on' dikhata tha. Ab wo inline response bhi cut jaata hai, aur agar page ka bridge (postMessage) chup-chaap toot jaaye to wo browser-diag.log me 'shim silent' ke roop me awaz deta hai.",
+      "reason": "Shield ka 403 aur ad request ek saath milke YouTube ko adblock ka signal dete the; WebView2 ka ek jaana-buaana bug postMessage ko bina error ke kha sakta tha, jisse keys aur media report khamosh mar jaate the.",
+      "surface": "In-app browser - YouTube watch page"
     },
     {
-      "title": "Quota panel me ElevenLabs ke liye Refresh quotas button",
-      "detail": "Usage panel ka ElevenLabs section ab har baar khulne par latest quota state padhta hai aur ek 'Refresh quotas' button deta hai jo daemon se real probe karwata hai. Button dabate hi per-key used/limit aur refreshed/failed status dikhta hai.",
-      "reason": "ElevenLabs quota response headers me nahi aata, isliye app khud se use update nahi kar sakti; panel purana number dikhata rehta tha aur user ko pata hi nahi chalta tha ki refresh kaise kare.",
-      "surface": "Settings / Usage dialog - ElevenLabs section"
+      "title": "Media heartbeats ab log me nahi jaate",
+      "detail": "Video playing ke dauran har 1.5 second wali 'media event' line ab nahi likhi jaati — log sirf state change (play, pause, naya title) par update hota hai. Saath hi browser-diag.log 4 MB par apne aap rotate ho jaata hai, purani copy .1 me bach jaati hai.",
+      "reason": "Ek hi log me 108,000 lines me se 75,000 sirf heartbeat the, jisse asli error dhoondhna mushkil tha aur file badhti hi jaati thi.",
+      "surface": "browser-diag.log (diagnostics)"
     },
     {
-      "title": "Groq limits table current official numbers pe",
-      "detail": "Usage panel ki Groq free-plan table Dec 2026 ke official limits dikhati hai: gpt-oss-120b aur Whisper models ke RPM, RPD, TPM/audio-second limits alag columns me, aur live gauge ab inhi numbers ke against bharta hai.",
-      "reason": "Purani hardcoded table stale numbers dikha rahi thi, jisse live gauge galat percent dikhata tha.",
-      "surface": "Settings / Usage dialog - Groq section"
-    },
-    {
-      "title": "Tool panel se browser khulne par warning toast nahi",
-      "detail": "ElevenLabs ya kisi tool panel se link kholne par browser pehle mount hota hai phir requested page navigate hota hai. Pehle native show galat time pe chala jaata tha aur 'Tab khul nahi paya' warning flash hoti thi, phir page recover hota tha.",
-      "reason": "Tool panel ek hi tick me browser view switch karta tha aur navigation bhej deta tha, jabki BrowserView abhi mounted nahi hota tha; Rust us show ko refuse karta tha.",
-      "surface": "In-app browser - tool/shortcut se link kholna"
+      "title": "8GB machine ke liye honest video quality limit",
+      "detail": "Docs me ab measured numbers hain (docs/BROWSER_VIDEO_LIMITS.md): playback ke dauran webviews 1.0-1.4 GB RAM lete hain aur decode hardware par chalta hai. Is machine par 1440p tak smooth, 4K best-effort aur 8K officially unsupported hai — YouTube player me quality 1440p ya usse neeche rakho.",
+      "reason": "8GB shared RAM par 8K ke frame buffers aur software-decode fallback dono ke liye jagah nahi hai; pehle ye limit bina bataye stutter ke roop me dikhti thi, ab wo likhi aur user ko batayi gayi hai.",
+      "surface": "Docs + is note ke through user ko batai gayi recommendation"
     }
   ]
 }
