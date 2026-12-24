@@ -260,6 +260,33 @@ bridge…`, `shim prunes the inline YouTube player response…`).
 
 ---
 
+### M-008 — measurement session killed the user's own Edge (default profile) mid-use
+
+- **Date:** 2026-12-24
+- **Agent:** opencode/mimo-v2.6-flash-free
+- **Area:** agent workflow (browser measurement / CDP sessions)
+- **Symptom:** while comparing 8K behavior between the embedded browser and
+  Edge, `Get-Process msedge | Stop-Process -Force` closed the user's real
+  signed-in Edge session (11+ processes) along with the test instance; the
+  user's tabs and browsing state were lost.
+- **Root cause:** test instances and the user's daily browser share one
+  process name and one default profile, so a name-based kill cannot tell them
+  apart — and `--remote-debugging-port` is refused on Edge's default profile
+  (Chromium 136+ rule), which pushed the session toward profile-sharing
+  shortcuts instead of a separate profile.
+- **How it was found:** the follow-up CDP connect failed with
+  `ECONNREFUSED` and the process list showed the user's Edge gone.
+- **Fix:** relaunched the user's Edge (default profile) to restore the
+  session, and ran every subsequent probe in a dedicated
+  `--user-data-dir=%TEMP%\edge-cdp-profile` instance that is safe to kill.
+- **Prevention rule:** never `Stop-Process` a browser by name when the user
+  may be using it — measure in a throwaway `--user-data-dir` profile, kill
+  only processes whose command line carries that profile path, and restore
+  (relaunch) any user session a test took down.
+- **Status:** WORKAROUND IN PLACE (separate profile for all CDP tests)
+
+---
+
 ## Open items
 
 - Add a guard test for M-002 (encoding) if it recurs.
