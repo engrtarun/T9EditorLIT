@@ -25,6 +25,13 @@
     return `${fmtSize(bps)}/s`;
   }
 
+  /**
+   * Below this speed a running row gets the Boost button. 1 MB/s matches
+   * the daemon's slow-kick threshold (`dl.slowThreshold`), so the manual
+   * button and the automatic watchdog agree on what "slow" means.
+   */
+  const BOOST_BELOW_BPS = 1048576;
+
   /** Seconds left → "12s" / "3m" / "1h"; unknown → "—". */
   function eta(item: { totalBytes: number; receivedBytes: number; speedBps: number }): string {
     if (item.speedBps <= 0 || item.totalBytes <= 0 || item.receivedBytes >= item.totalBytes)
@@ -608,6 +615,22 @@
                 </svg>
               </button>
               {#if item.status === 'running'}
+                {#if item.speedBps < BOOST_BELOW_BPS}
+                  <!-- Boost: the daemon drops this row's socket and reconnects
+                       without touching the bytes on disk. The manual escape
+                       hatch next to the automatic slow-kick watchdog. -->
+                  <button
+                    type="button"
+                    onclick={() => downloads.act(item.id, 'kick')}
+                    class="grid h-6 w-6 place-items-center rounded text-nc-mut hover:bg-nc-panel-2 hover:text-nc-brand"
+                    title="Boost — slow download ko naye connection se dobara start karo"
+                    aria-label="Boost this download"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M13 2L4.5 13.5H10L9 22l9.5-12.5H13z" />
+                    </svg>
+                  </button>
+                {/if}
                 <button
                   type="button"
                   onclick={() => downloads.act(item.id, 'pause')}

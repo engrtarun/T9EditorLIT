@@ -1883,6 +1883,11 @@ func (d *download) run() {
 	// re-plan can still save the transfer.
 	go d.watchForWidening(ctx)
 
+	// The slow-kick watcher: a socket that is alive but crawling gets the
+	// same fresh connection the stall watchdog gives a silent one (see
+	// watchSlow for the rule and its gates).
+	go d.watchSlow(ctx)
+
 	// One round of workers. A round ends when every segment is finished, when
 	// the download is paused/cancelled, or when a watcher asked for the plan to
 	// change (more sockets, or a fresh connection after a stall). Only the last
@@ -2170,6 +2175,34 @@ var stallLimit = 5 * time.Minute
 
 // stallEvery is how often the watchdog samples the byte counter.
 var stallEvery = 15 * time.Second
+
+// The slow-kick watchdog's tuning. The stall watchdog answers a socket that
+// sends nothing; this one answers a socket that is alive but crawling - the
+// Wi-Fi retry loop, the throttled CDN edge, the route change. All three look
+// the same from here: bytes move, just far too slowly.
+//
+// Variables (not constants) so a test does not need fifteen real seconds.
+var (
+	// slowEvery is how often the watcher samples its own byte counter.
+	slowEvery = 5 * time.Second
+	// slowThreshold is the crawl line: below this, sustained for slowWindow,
+	// the row gets a fresh connection. 1 MB/s matches the boost script's
+	// default, so the daemon and the CLI agree on what "slow" means.
+	slowThreshold int64 = 1 << 20
+	// slowWindow is how long the crawl must persist. A download's first
+	// seconds are handshake and ramp-up; they must not read as a collapse.
+	slowWindow = 15 * time.Second
+	// kickCooldown is the pause between two auto-kicks of the same row. A
+	// host that is genuinely slow gets a few kicks and then is left alone -
+	// the Boost button in the panel still works by hand.
+	kickCooldown = 60 * time.Second
+	// maxAutoKicks caps the kicks while the row stays below the line. A
+	// recovery (a tick at or above the threshold) earns a fresh budget.
+	maxAutoKicks = 3
+	// slowAfterLog is how long after a kick the outcome speed is logged, so
+	// dl-diag.log carries the before and the after of every auto-kick.
+	slowAfterLog = 6 * time.Second
+)
 
 // phaseWaiting is the row's own words for "no byte is arriving, I am holding
 // on". The panel renders it, so a stalled transfer explains itself instead of
@@ -2708,6 +2741,15 @@ func (d *download) setPhase(p string) {
 	d.mu.Unlock()
 }
 
+// getPhase reads the row's phase for the watchers. They run outside d.mu on
+// purpose (a watcher must never block a writer), so the read takes the lock
+// briefly instead of reading the field bare.
+func (d *download) getPhase() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.phase
+}
+
 // clearPhase removes `want` only if it is still what the row says, so the
 // watchdog waking up does not erase a phase another path just wrote (the
 // no-Range resume sets "resuming" from inside the read loop).
@@ -2725,6 +2767,124 @@ func (d *download) clearPhase(want string) {
 // no-Range host is a guaranteed false "5m0s se koi byte nahi aa raha".
 func (d *download) activity() int64 {
 	return d.received.Load() + d.reread.Load()
+}
+
+// The auto-kick actions watchSlow can decide on one tick.
+const (
+	slowActNone        = ""
+	slowActKick        = "kick"
+	slowActLogAfter    = "log-after"
+	slowActSkipNoRange = "skip-no-range"
+)
+
+// slowKickState is the auto-kick decision for one row, kept as pure
+// bookkeeping so the rule can be tested without sockets: a row whose speed
+// sits below slowThreshold for a whole slowWindow gets one reconnect, with a
+// cooldown and a kick budget so a genuinely slow host is not thrashed, and
+// with two gates that make a kick honest:
+//
+//   - a host without Range support re-reads the prefix from byte 0 on every
+//     reconnect (Google's video CDN behaves this way) - a "boost" there is
+//     pure waste, so it is logged and never kicked;
+//   - a row that is already waiting or re-reading is not a throughput
+//     collapse - its phase says what is wrong, so the clock does not run.
+//
+// A tick at or above the threshold is a recovery and earns a fresh budget.
+type slowKickState struct {
+	slowSince     time.Time
+	lastKick      time.Time
+	kicks         int
+	noRangeLogged bool
+	afterAt       time.Time
+}
+
+// tick evaluates one speed sample and returns the action for this tick.
+// speed is bytes/second over the sampling window; ranged and phase are the
+// row's gates; now is the sample time (tests pass their own clock).
+func (s *slowKickState) tick(speed int64, ranged bool, phase string, now time.Time) string {
+	// A previous kick's outcome is logged once it has had time to settle.
+	if !s.afterAt.IsZero() && now.Sub(s.afterAt) >= slowAfterLog {
+		s.afterAt = time.Time{}
+		return slowActLogAfter
+	}
+	if !ranged {
+		if !s.noRangeLogged {
+			s.noRangeLogged = true
+			return slowActSkipNoRange
+		}
+		return slowActNone
+	}
+	if phase != "" {
+		s.slowSince = time.Time{}
+		return slowActNone
+	}
+	if speed >= slowThreshold {
+		s.slowSince = time.Time{}
+		s.kicks = 0
+		return slowActNone
+	}
+	if s.slowSince.IsZero() {
+		s.slowSince = now
+		return slowActNone
+	}
+	if now.Sub(s.slowSince) < slowWindow {
+		return slowActNone
+	}
+	if !s.lastKick.IsZero() && now.Sub(s.lastKick) < kickCooldown {
+		return slowActNone
+	}
+	if s.kicks >= maxAutoKicks {
+		return slowActNone
+	}
+	s.lastKick = now
+	s.kicks++
+	s.slowSince = time.Time{}
+	s.afterAt = now
+	return slowActKick
+}
+
+// watchSlow is the throughput half of the recovery story. It samples the
+// row's own byte counter (independent of whether the panel is polling) and
+// hands each sample to slowKickState; a kick is the same reconnect the stall
+// watchdog forces, so the bytes on disk stay and the row carries on.
+//
+// The panel's Boost button calls the same endpoint by hand - this watcher
+// only removes the need to notice a crawl in the first place.
+func (d *download) watchSlow(ctx context.Context) {
+	t := time.NewTicker(slowEvery)
+	defer t.Stop()
+	var st slowKickState
+	lastBytes := d.activity()
+	lastAt := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			if !d.isRunning() {
+				return
+			}
+			cur := d.activity()
+			dt := now.Sub(lastAt).Seconds()
+			speed := int64(float64(cur-lastBytes) / dt)
+			lastBytes, lastAt = cur, now
+
+			switch st.tick(speed, d.ranged, d.getPhase(), now) {
+			case slowActSkipNoRange:
+				diagf("auto-kick-skip id=%s reason=no-range", d.id)
+			case slowActLogAfter:
+				diagf("auto-kick-after id=%s speed=%d", d.id, speed)
+			case slowActKick:
+				if !d.requestReconnect() {
+					continue
+				}
+				d.setPhase(phaseWaiting)
+				d.log.Warn("download is crawling, forcing a fresh connection",
+					"id", d.id, "speed", speed)
+				diagf("auto-kick id=%s speed=%d kick=%d", d.id, speed, st.kicks)
+			}
+		}
+	}
 }
 
 func (d *download) snapshot() Item {

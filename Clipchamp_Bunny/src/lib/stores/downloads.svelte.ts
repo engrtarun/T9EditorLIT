@@ -263,12 +263,14 @@ class DownloadsStore {
   }
 
   /**
-   * pause / resume / cancel. `resume` is also the Retry button on a failed
+   * pause / resume / cancel / kick. `kick` is Boost: a fresh connection for
+   * a row whose speed has collapsed, bytes on disk untouched.
+   * `resume` is also the Retry button on a failed
    * row: the daemon keeps the `.part` and every byte in it, so resuming is
    * continuing, not restarting. A refusal is shown instead of swallowed -
    * a Retry click that does nothing is how the row looked dead forever.
    */
-  act(id: string, action: 'pause' | 'resume' | 'cancel'): void {
+  act(id: string, action: 'pause' | 'resume' | 'cancel' | 'kick'): void {
     if (!isTauri()) return;
     void this.actNow(id, action);
   }
@@ -279,7 +281,7 @@ class DownloadsStore {
    * "disk se delete ho gayi" — a fire-and-forget cancel would make that
    * sentence a guess.
    */
-  async actNow(id: string, action: 'pause' | 'resume' | 'cancel'): Promise<boolean> {
+  async actNow(id: string, action: 'pause' | 'resume' | 'cancel' | 'kick'): Promise<boolean> {
     if (!isTauri()) return false;
     try {
       const res = await fetch(`${DAEMON}/v1/dl/${id}/${action}`, { method: 'POST' });

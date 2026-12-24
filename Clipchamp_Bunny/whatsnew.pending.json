@@ -1,23 +1,17 @@
 {
-  "headline": "YouTube ads ka first-load gap band, log spam khatam, aur 8GB machine ke liye asli video limit",
+  "headline": "Internet booster ab app ke andar — slow download khud boost hota hai",
   "items": [
     {
-      "title": "YouTube ads ab first load par bhi katte hain",
-      "detail": "Watch page ka player response pehle inline (seedha HTML me) aata tha, jise ad-prune pakad nahi paata tha — isliye pehli load par ad/tracking request fire hoti thi aur YouTube 'adblocker on' dikhata tha. Ab wo inline response bhi cut jaata hai, aur agar page ka bridge (postMessage) chup-chaap toot jaaye to wo browser-diag.log me 'shim silent' ke roop me awaz deta hai.",
-      "reason": "Shield ka 403 aur ad request ek saath milke YouTube ko adblock ka signal dete the; WebView2 ka ek jaana-buaana bug postMessage ko bina error ke kha sakta tha, jisse keys aur media report khamosh mar jaate the.",
-      "surface": "In-app browser - YouTube watch page"
+      "title": "Slow download ab khud boost ho jata hai",
+      "detail": "Daemon ab har running download ko kuch-second ke gap se check karta hai: agar speed 1 MB/s se neeche 15 second tak tik jaaye to wo khud naya connection lagata hai aur wahi se continue karta hai — bytes disk pe rehti hain, wapas download nahi hoti. Cooldown (60 second) aur kick-limit (3) hain, isliye genuinely slow host ko bar-bar thaka nahi jaata. Host jisme Range support nahi (Google video CDN jaisa), usse kick nahi hota — warna prefix dobara padhna padta — sirf log me note chala jaata hai.",
+      "reason": "Boost ka raasta pehle sirf ek PowerShell script tha (boost-download.ps1) — app me koi button ya automation nahi thi. Wi-Fi retries ya throttled CDN edge par download KB/s me chalta rehta tha jab tak user script dhundh na leta.",
+      "surface": "t9cloud daemon (downloads pipeline)"
     },
     {
-      "title": "Media heartbeats ab log me nahi jaate",
-      "detail": "Video playing ke dauran har 1.5 second wali 'media event' line ab nahi likhi jaati — log sirf state change (play, pause, naya title) par update hota hai. Saath hi browser-diag.log 4 MB par apne aap rotate ho jaata hai, purani copy .1 me bach jaati hai.",
-      "reason": "Ek hi log me 108,000 lines me se 75,000 sirf heartbeat the, jisse asli error dhoondhna mushkil tha aur file badhti hi jaati thi.",
-      "surface": "browser-diag.log (diagnostics)"
-    },
-    {
-      "title": "8GB machine ke liye honest video quality limit",
-      "detail": "Docs me ab measured numbers hain (docs/BROWSER_VIDEO_LIMITS.md): playback ke dauran webviews 1.0-1.4 GB RAM lete hain aur decode hardware par chalta hai. Is machine par 1440p tak smooth, 4K best-effort aur 8K officially unsupported hai — YouTube player me quality 1440p ya usse neeche rakho.",
-      "reason": "8GB shared RAM par 8K ke frame buffers aur software-decode fallback dono ke liye jagah nahi hai; pehle ye limit bina bataye stutter ke roop me dikhti thi, ab wo likhi aur user ko batayi gayi hai.",
-      "surface": "Docs + is note ke through user ko batai gayi recommendation"
+      "title": "Downloads panel me ⚡ Boost button",
+      "detail": "Running download jo 1 MB/s se slow hai, us row par ek chhota Boost (bijli) ka button dikhata hai. Ek click se daemon purana socket chhod kar naye connection se wahin se start karta hai — wahi kaam jo pehle sirf CLI script se ho sakta tha. Fast download par button chhup rehta hai, panel saaf.",
+      "reason": "Auto-kick ke baad bhi manual escape hatch chahiye: kick-limit khatam ho ya host Range ignore karta ho, tab bhi user khud boost kare. Threshold dono jagah same hai (1 MB/s), taaki button aur daemon ka watchdog ek hi definition par chalein.",
+      "surface": "Browser - Downloads panel"
     }
   ]
 }
