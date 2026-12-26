@@ -86,6 +86,10 @@ node "C:\...\scripts\register_part.mjs" "<workDir>" --basename "<base>" --index 
 node "C:\...\scripts\merge_transcripts.mjs" "<workDir>" --basename "<base>"
 ```
 
+- `register_part.mjs` serializes manifest read-modify-write with a lock file and writes atomically; it validates the raw exports before marking a part done.
+- `merge_transcripts.mjs` rejects non-contiguous/overlapping manifest bounds, malformed JSON/SRT/VTT, segments/cues outside part bounds, and SRT≠VTT cue counts; writes finals atomically. Mixed language codes warn (first code used).
+- v3.0.1 hardening was offline-verified (no credits re-burned; real `transcript_speedtest` re-merge byte-identical); live timings above are from the v3.0.0 run.
+
 ### 5. Post-run bookkeeping
 
 ```powershell
@@ -115,8 +119,11 @@ node "C:\...\scripts\accounts.mjs" add "<email>" --state-tag a5 --credits 2345
 - **SRT first download often times out** (~10–11 s in early run) then succeeds on retry (~2.5 s).
   v3 waits 20 s per attempt with 4 retries.
 - **Completion signal** on a fresh 10k account for a ~14-min part = `You're low on credits` dialog
-  at ~77 s, or credits dropping ≥800. Editor link exists as a placeholder earlier — do not treat
-  its presence alone as done.
+  at ~77 s, or credits dropping by a near-full charge (code threshold ≥ `floor(duration×9.0)`; e.g.
+  ≥7,515 for an 835 s part; measured ≈9.17/s). Preflight requires balance ≥ `ceil(duration×9.5)+100`.
+  A dialog visible <5 s after click is treated as suspect (insufficient credits) — the runner waits
+  for a credit drop and fails loudly at 15 s if none appears. Editor link exists as a placeholder
+  earlier — do not treat its presence alone as done.
 - **Upload:** `filechooser` on `Upload` works; fallback is `input[type=file]` `setInputFiles`.
 - **BrowserOS vs Playwright:** BrowserOS neo is a single profile → rotates accounts sequentially;
   parallel speedrun needs N distinct saved `storageState` files and headless Chromium contexts

@@ -47,9 +47,17 @@ function parseArgs(argv) {
   const a = { source: null, maxPart: 900, force: false, outDir: null, loudnorm: false };
   for (let i = 2; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--max-part-seconds") a.maxPart = Number(argv[++i]);
+    if (arg === "--max-part-seconds") {
+      const v = argv[++i];
+      if (v === undefined) die("--max-part-seconds requires a number");
+      a.maxPart = Number(v);
+    }
     else if (arg === "--force") a.force = true;
-    else if (arg === "--out-dir") a.outDir = argv[++i];
+    else if (arg === "--out-dir") {
+      const v = argv[++i];
+      if (!v) die("--out-dir requires a path");
+      a.outDir = v;
+    }
     else if (arg === "--loudnorm") a.loudnorm = true;
     else if (arg === "--help" || arg === "-h") {
       console.log("usage: node prep_audio.mjs \"<source media>\" [--max-part-seconds 900] [--force] [--out-dir <dir>] [--loudnorm]");
@@ -60,6 +68,16 @@ function parseArgs(argv) {
   if (!a.source) die("usage: node prep_audio.mjs \"<source media>\" [--max-part-seconds 900] [--force] [--out-dir <dir>] [--loudnorm]");
   if (!Number.isFinite(a.maxPart) || a.maxPart < 30) die("--max-part-seconds must be a number >= 30");
   return a;
+}
+function atomicWrite(file, text) {
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmp, text, "utf8");
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    fs.writeFileSync(file, text, "utf8");
+    try { fs.rmSync(tmp, { force: true }); } catch {}
+  }
 }
 function probeDuration(file) {
   const r = run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file]);
@@ -232,7 +250,10 @@ if (args.loudnorm) {
   ]);
   if (extract.status !== 0) { try { fs.rmSync(masterPcm, { force: true }); } catch {} die("audio extraction failed: " + String(extract.stderr || "").slice(-800)); }
   const totalSamples = Math.floor(fs.statSync(masterPcm).size / BYTES_PER_SAMPLE);
-  const { rms, peak } = analyzePcm(fs.openSync(masterPcm, "r"), totalSamples);
+  const analysisFd = fs.openSync(masterPcm, "r");
+  let stats;
+  try { stats = analyzePcm(analysisFd, totalSamples); } finally { fs.closeSync(analysisFd); }
+  const { rms, peak } = stats;
   const targetRms = 0.163 * 32768;   // ~= -16 LUFS (RMS approximation)
   const targetPeak = 0.841 * 32768;  // -1.5 dBFS
   gain = rms > 1 && peak > 1 ? Math.max(0.2, Math.min(6, Math.min(targetRms / rms, targetPeak / peak))) : 1;
@@ -242,7 +263,10 @@ if (args.loudnorm) {
 
 const totalSamples = Math.floor(fs.statSync(masterPcm).size / BYTES_PER_SAMPLE);
 const durationSec = +(totalSamples / SAMPLE_RATE).toFixed(3);
-if (totalSamples < SAMPLE_RATE) die("audio is shorter than 1 second");
+if (totalSamples < SAMPLE_RATE) {
+  try { fs.rmSync(masterPcm, { force: true }); } catch {}
+  die("audio is shorter than 1 second");
+}
 
 const partCount = Math.max(1, Math.ceil(durationSec / args.maxPart - 1e-9));
 const masterFd = fs.openSync(masterPcm, "r");
@@ -328,7 +352,7 @@ const manifest = {
   credits_note: "credits are charged per audio duration, not file size; 15-min parts ~= 8,250 credits",
   parts,
 };
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+atomicWrite(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 progress(`done: ${partCount} part(s), manifest ${manifestPath}`);
 
 console.log(

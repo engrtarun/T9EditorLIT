@@ -52,20 +52,94 @@ function parseArgs(argv) {
   return a;
 }
 
+function fail(msg) {
+  console.error("pw_speedrun: " + msg);
+  process.exit(1);
+}
+function normPath(p) {
+  const r = path.resolve(p);
+  return process.platform === "win32" ? r.toLowerCase() : r;
+}
+function validateExportFile(kind, file) {
+  const size = fs.statSync(file).size;
+  if (!size) throw new Error(`${kind.toUpperCase()} export empty: ${file}`);
+  const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  if (kind === "json") {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { throw new Error("JSON export invalid: " + e.message); }
+    if (!obj || !Array.isArray(obj.segments)) throw new Error("JSON export missing segments array");
+    return { size, info: "segments=" + obj.segments.length };
+  }
+  if (!text.trim()) throw new Error(`${kind.toUpperCase()} export empty: ${file}`);
+  if (kind === "srt") {
+    if (!text.includes("-->")) throw new Error("SRT export has no cues");
+    return { size, info: "cues=" + (text.match(/-->/g) || []).length };
+  }
+  if (kind === "vtt") {
+    if (!text.startsWith("WEBVTT")) throw new Error("VTT export does not start with WEBVTT");
+    if (!text.includes("-->")) throw new Error("VTT export has no cues");
+    return { size, info: "cues=" + (text.match(/-->/g) || []).length };
+  }
+  return { size, info: "" };
+}
+
 const args = parseArgs(process.argv);
 const DIR = path.resolve(args.dir);
 const BASE = args.base;
 const RAW = path.resolve(args.raw || path.join(DIR, "_raw_exports"));
 const JOBS_PATH = path.resolve(args.jobs || path.join(DIR, "_speedrun_jobs.json"));
-if (!fs.existsSync(JOBS_PATH)) { console.error("pw_speedrun: jobs file not found: " + JOBS_PATH); process.exit(1); }
-const jobs = JSON.parse(fs.readFileSync(JOBS_PATH, "utf8"));
-if (!Array.isArray(jobs) || !jobs.length) { console.error("pw_speedrun: jobs file must be a non-empty array"); process.exit(1); }
+const MANIFEST_PATH = path.join(DIR, BASE + ".manifest.json");
+if (!fs.existsSync(JOBS_PATH)) fail("jobs file not found: " + JOBS_PATH);
+let jobs;
+try { jobs = JSON.parse(fs.readFileSync(JOBS_PATH, "utf8").replace(/^\uFEFF/, "")); }
+catch (e) { fail("invalid jobs JSON: " + e.message); }
+if (!Array.isArray(jobs) || !jobs.length) fail("jobs file must be a non-empty array");
+if (!fs.existsSync(MANIFEST_PATH)) fail("manifest not found: " + MANIFEST_PATH + " (speedrun requires the prep_audio manifest; use pw_export_only.cjs for export recovery)");
+let manifest;
+try { manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8").replace(/^\uFEFF/, "")); }
+catch (e) { fail("invalid manifest JSON: " + e.message); }
+const manifestParts = manifest.parts || manifest.chunks || [];
+if (!Array.isArray(manifestParts) || !manifestParts.length) fail("manifest has no parts: " + MANIFEST_PATH);
+
+const seen = { tag: new Map(), email: new Map(), state: new Map(), part: new Map(), flac: new Map() };
 for (const j of jobs) {
-  if (!j.tag || !j.email || !Number.isInteger(j.part) || !j.flac) { console.error("pw_speedrun: each job needs tag, email, part (int), flac"); process.exit(1); }
+  if (!j || typeof j !== "object") fail("each job must be an object");
+  if (typeof j.tag !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(j.tag)) fail("invalid job tag (use letters, digits, . _ -): " + JSON.stringify(j.tag));
+  if (typeof j.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(j.email)) fail("invalid job email for " + j.tag);
+  if (!Number.isInteger(j.part) || j.part < 0) fail("job " + j.tag + " needs integer part >= 0");
+  if (typeof j.flac !== "string" || !j.flac) fail("job " + j.tag + " needs flac");
   j.flacPath = path.resolve(DIR, j.flac);
   j.statePath = path.resolve(DIR, j.state || path.join("_states", j.tag + ".json"));
-  if (!fs.existsSync(j.flacPath)) { console.error("pw_speedrun: audio missing for " + j.tag + ": " + j.flacPath); process.exit(1); }
-  if (!fs.existsSync(j.statePath)) { console.error("pw_speedrun: state missing for " + j.tag + ": " + j.statePath); process.exit(1); }
+  if (!fs.existsSync(j.flacPath)) fail("audio missing for " + j.tag + ": " + j.flacPath);
+  if (!fs.existsSync(j.statePath)) fail("state missing for " + j.tag + ": " + j.statePath);
+
+  const mp = manifestParts.find((p) => Number(p.index) === j.part);
+  if (!mp) fail("job " + j.tag + " part " + j.part + " not found in manifest " + MANIFEST_PATH);
+  if (!mp.audio) fail("manifest part " + j.part + " has no audio path");
+  const manifestAudio = path.resolve(DIR, mp.audio);
+  if (normPath(manifestAudio) !== normPath(j.flacPath)) {
+    fail("job " + j.tag + " flac does not match manifest part " + j.part + ": job=" + j.flacPath + " manifest=" + manifestAudio);
+  }
+  const dur = Number(mp.duration ?? (Number(mp.end) - Number(mp.start)));
+  if (!Number.isFinite(dur) || dur <= 0) fail("manifest part " + j.part + " has invalid duration");
+  j.manifestDuration = dur;
+  j.minCredits = Math.ceil(dur * 9.5) + 100;           // enough to start (~5% margin over measured 9.17/s)
+  j.expectedDrop = Math.max(1, Math.floor(dur * 9.0)); // near-full charge; never treat a small partial drop as done
+
+  const keys = [
+    ["tag", j.tag],
+    ["email", j.email.toLowerCase()],
+    ["state", normPath(j.statePath)],
+    ["part", String(j.part)],
+    ["flac", normPath(j.flacPath)],
+  ];
+  for (const [k, v] of keys) {
+    if (seen[k].has(v)) fail(`duplicate ${k} in jobs: ${v} (also used by job ${seen[k].get(v)})`);
+    seen[k].set(v, j.tag);
+  }
+}
+if (seen.part.size < manifestParts.length) {
+  console.error("pw_speedrun: note: jobs cover " + seen.part.size + "/" + manifestParts.length + " manifest parts (partial run)");
 }
 fs.mkdirSync(RAW, { recursive: true });
 
@@ -116,7 +190,12 @@ async function transcribe(page, job) {
     else await sleep(500);
   }
   if (/\/app\/sign-in/.test(page.url())) throw new Error("not authenticated (redirected to sign-in)");
-  log(job.tag, "speech page ready", "credits=" + creditsBefore, "existingLinks=" + existing.length, "pageReadyMs=" + pageReadyMs);
+  if (!creditsBefore) throw new Error("could not read 'credits remaining' on speech-to-text page; verify login/state with probe_states.cjs");
+  const beforeN = Number(creditsBefore.replace(/,/g, ""));
+  if (Number.isFinite(beforeN) && beforeN < job.minCredits) {
+    throw new Error(`insufficient credits: ${creditsBefore} available < ${job.minCredits} needed for part ${job.part} (${job.manifestDuration}s) — rotate or provision another account`);
+  }
+  log(job.tag, "speech page ready", "credits=" + creditsBefore, "need>=" + job.minCredits, "existingLinks=" + existing.length, "pageReadyMs=" + pageReadyMs);
 
   const flac = job.flacPath;
   const base = path.basename(flac);
@@ -156,26 +235,35 @@ async function transcribe(page, job) {
   let complete = false, reason = "";
   const deadline = Date.now() + 330000;
   let lastBody = "";
-  let pollN = 0;
+  let earlyDialog = false;
   while (Date.now() < deadline) {
     await sleep(800);
-    pollN++;
     const body = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
     lastBody = body;
+    const cm = body.match(/([\d,]+)\s+credits remaining/i);
+    const nNow = cm ? Number(cm[1].replace(/,/g, "")) : null;
+    const dropped = nNow != null && Number.isFinite(beforeN) && nNow <= beforeN - job.expectedDrop;
+    if (dropped) {
+      complete = true;
+      reason = "credits-dropped:" + creditsBefore + "->" + cm[1];
+      break;
+    }
     if (/low on credits/i.test(body)) {
       const dlg = page.getByRole("dialog").filter({ hasText: /low on credits/i }).first();
-      if (await dlg.isVisible().catch(() => false)) { complete = true; reason = "low-credits-dialog"; break; }
-    }
-    const cm = body.match(/([\d,]+)\s+credits remaining/i);
-    if (cm) {
-      const n = Number(cm[1].replace(/,/g, ""));
-      const beforeN = creditsBefore ? Number(creditsBefore.replace(/,/g, "")) : null;
-      if (beforeN != null && n <= beforeN - 800) { complete = true; reason = "credits-dropped:" + creditsBefore + "->" + cm[1]; break; }
-    }
-    if (pollN >= 5) {
-      const url = page.url();
-      if (/\/speech-to-text\/editor\//.test(url)) { complete = true; reason = "editor-redirect"; break; }
-      if (/transcription (complete|completed|finished)|transcript ready/i.test(body)) { complete = true; reason = "done-text"; break; }
+      if (await dlg.isVisible().catch(() => false)) {
+        if (Date.now() - clickAt < 5000) earlyDialog = true;
+        if (earlyDialog) {
+          // A dialog immediately after click usually means insufficient credits, not done.
+          // Wait for an actual displayed charge drop; if none arrives, fail loudly.
+          if (Date.now() - clickAt >= 15000) {
+            throw new Error(`low-credits dialog ${((Date.now() - clickAt) / 1000).toFixed(1)}s after click with no credit drop — account lacks credits for part ${job.part}; rotate/re-provision (credits=${creditsBefore}, need>=${job.minCredits})`);
+          }
+        } else {
+          complete = true;
+          reason = "low-credits-dialog";
+          break;
+        }
+      }
     }
   }
   if (!complete) {
@@ -188,7 +276,10 @@ async function transcribe(page, job) {
   await sleep(400);
 
   let newHref = null;
-  if (/\/speech-to-text\/editor\//.test(page.url())) newHref = new URL(page.url()).pathname;
+  if (/\/speech-to-text\/editor\//.test(page.url())) {
+    const p = new URL(page.url()).pathname;
+    if (!existing.includes(p)) newHref = p;
+  }
   for (let i = 0; i < 20 && !newHref; i++) {
     const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/speech-to-text/editor/"]')].map(a => a.getAttribute("href")));
     newHref = hrefs.find(h => !existing.includes(h)) || null;
@@ -196,9 +287,10 @@ async function transcribe(page, job) {
   }
   if (!newHref) {
     const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/speech-to-text/editor/"]')].map(a => a.getAttribute("href")));
-    newHref = hrefs[0] || null;
+    newHref = hrefs.find(h => !existing.includes(h)) || null;
   }
-  if (!newHref) throw new Error("no editor link found after completion");
+  if (!newHref) throw new Error("no new editor link found after completion (pre-existing links are not reused)");
+  if (!/^\/app\/speech-to-text\/editor\/[A-Za-z0-9_-]+$/.test(newHref)) throw new Error("unexpected editor href format: " + newHref);
   const linkMs = Date.now() - doneAt;
   log(job.tag, "editor href", newHref, "linkWaitMs=" + linkMs);
   return { transcribeSec: (doneAt - clickAt) / 1000, uploadMs: upMs, pageReadyMs, linkWaitMs: linkMs, creditsBefore, reason, href: newHref };
@@ -265,8 +357,9 @@ async function exportAll(page, job) {
   const jsonName = dlJson.suggestedFilename();
   const jsonPath = path.join(RAW, job.tag + ".json");
   await dlJson.saveAs(jsonPath);
+  const jStat = validateExportFile("json", jsonPath);
   timings.jsonMs = Date.now() - tStage;
-  log(job.tag, "JSON exported", jsonName, fs.statSync(jsonPath).size + "B", "+" + (timings.jsonMs / 1000).toFixed(1) + "s");
+  log(job.tag, "JSON exported", jsonName, jStat.size + "B", jStat.info, "+" + (timings.jsonMs / 1000).toFixed(1) + "s");
   await sleep(500);
   if (await dlBtn.isVisible().catch(() => false)) await page.keyboard.press("Escape").catch(() => {});
 
@@ -324,8 +417,9 @@ async function exportAll(page, job) {
   if (!dlSrt) throw new Error("SRT download failed: " + srtErr);
   const srtName = dlSrt.suggestedFilename();
   await dlSrt.saveAs(srtPath);
+  const sStat = validateExportFile("srt", srtPath);
   timings.srtMs = Date.now() - tStage;
-  log(job.tag, "SRT exported", srtName, fs.statSync(srtPath).size + "B", "triesMs=" + JSON.stringify(srtTries));
+  log(job.tag, "SRT exported", srtName, sStat.size + "B", sStat.info, "triesMs=" + JSON.stringify(srtTries));
   await sleep(500);
 
   // ---- VTT ----
@@ -355,8 +449,9 @@ async function exportAll(page, job) {
   if (!dlVtt) throw new Error("VTT download failed: " + vttErr);
   const vttName = dlVtt.suggestedFilename();
   await dlVtt.saveAs(vttPath);
+  const vStat = validateExportFile("vtt", vttPath);
   timings.vttMs = Date.now() - tStage;
-  log(job.tag, "VTT exported", vttName, fs.statSync(vttPath).size + "B", "triesMs=" + JSON.stringify(vttTries));
+  log(job.tag, "VTT exported", vttName, vStat.size + "B", vStat.info, "triesMs=" + JSON.stringify(vttTries));
   const exportSec = (Date.now() - t) / 1000;
   timings.exportSec = exportSec;
   log(job.tag, "exports total", exportSec.toFixed(1) + "s");
@@ -366,17 +461,19 @@ async function exportAll(page, job) {
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--disable-blink-features=AutomationControlled"] });
   const results = await Promise.allSettled(jobs.map(async (job) => {
-    const ctx = await browser.newContext({
-      storageState: job.statePath,
-      locale: "en-US",
-      viewport: { width: 1440, height: 900 },
-      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      acceptDownloads: true,
-    });
-    const page = await ctx.newPage();
-    page.setDefaultTimeout(15000);
     const r = { tag: job.tag, email: job.email, part: job.part, stages: {}, error: null };
+    let ctx = null;
+    let page = null;
     try {
+      ctx = await browser.newContext({
+        storageState: job.statePath,
+        locale: "en-US",
+        viewport: { width: 1440, height: 900 },
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        acceptDownloads: true,
+      });
+      page = await ctx.newPage();
+      page.setDefaultTimeout(15000);
       const tr = await transcribe(page, job);
       job.href = tr.href;
       r.stages.transcribeSec = tr.transcribeSec;
@@ -393,16 +490,17 @@ async function exportAll(page, job) {
       r.names = { json: ex.jsonName, srt: ex.srtName, vtt: ex.vttName };
     } catch (e) {
       r.error = String(e && e.stack ? e.stack : e).slice(0, 900);
-      try { await page.screenshot({ path: path.join(RAW, job.tag + "_error.png") }); } catch {}
+      try { if (page) await page.screenshot({ path: path.join(RAW, job.tag + "_error.png") }); } catch {}
       log(job.tag, "FAILED:", r.error.split("\n")[0]);
       if (job.href) {
         log(job.tag, "transcribe done; recover export with: node pw_export_only.cjs --dir \"" + DIR + "\" --tag " + job.tag + " --href " + job.href);
       }
+    } finally {
+      if (ctx) await ctx.close().catch(() => {});
     }
     r.finishedAt = new Date().toISOString();
     r.totalSec = (Date.now() - T0) / 1000;
     log(job.tag, "finished; total", r.totalSec.toFixed(1) + "s", r.error ? "ERROR" : "OK");
-    await ctx.close().catch(() => {});
     return r;
   }));
   await browser.close();

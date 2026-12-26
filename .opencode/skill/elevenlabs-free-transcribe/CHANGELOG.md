@@ -1,5 +1,25 @@
 # Changelog — elevenlabs-free-transcribe
 
+## v3.0.1 — 2026-12-25
+
+Audit/hardening pass. No workflow or output-format change; verified v3.0.0 speedtest files and timings are untouched. Fixes confirmed logic/state bugs and removes sensitive examples from docs.
+
+- **`merge_transcripts.mjs`:** validates manifest part objects, unique non-negative integer indexes, numeric contiguous non-overlapping `start`/`end` (rejects overlap/gap, checks `duration` consistency), JSON `segments` shape and segment/word bounds against each part's audio duration, merged overlap and manifest-duration ceiling, malformed SRT/VTT cue timestamps, per-part cue bounds, and SRT=VTT cue-count parity. Warns on mixed `language_code` (first code used). Final JSON/SRT/VTT writes are atomic (temp + rename).
+- **`register_part.mjs`:** rewritten manifest update path with a lock file (stale-lock timeout 15 s) and atomic temp+rename write, so concurrent/overlapping part registrations cannot lose another part's `done` state or truncate the manifest. Added argument/index/lang validation.
+- **`pw_speedrun.cjs`:** jobs are validated against the manifest before Chromium launches (unique tag/email/state/part/flac; job part exists; `flac` equals manifest `audio`; valid duration). Preflight requires credits ≥ `ceil(duration×9.5)+100`; completion via near-full balance drop uses `floor(duration×9.0)` (e.g. ≥7,515 for an 835 s part) instead of a fixed 800. A low-credits dialog within 5 s of click is treated as suspect/sticky: runner waits for a real drop and fails at 15 s if none arrives. New editor href must not be a pre-existing link; downloaded JSON/SRT/VTT export contents are validated. Each job closes its browser context in `try/finally`.
+- **`pw_provision.cjs`:** safe tag regex; `verify` only accepts `https://*.elevenlabs.io/…` links; login gate/stuck flows now print `RESULT {ok:false,…}` and exit 1. Logs/errors/results redact URL query secrets (`safeUrl` = origin+pathname, `redactText` handles percent-encoding) so verification links/oobCodes/apiKeys never get echoed.
+- **`probe_states.cjs`, `pw_export_only.cjs`:** safe tag validation; probe output uses origin+pathname URLs; context closed in `finally`; export-only rejects query-string/malformed editor hrefs and validates downloaded export files.
+- **`accounts.mjs`:** SQLite `busy_timeout=5000`; atomic `accounts.json` mirror writes; `add` preserves an existing account's stored password unless `--password` is passed and keeps credits/state_tag/domain when flags are omitted; missing/negative numeric flag values rejected; `use` only updates `credits_last_known` when `--credits-after` is given (a pre-run balance no longer overwrites it).
+- **`prep_audio.mjs`:** guards missing `--max-part-seconds`/`--out-dir` values; closes analysis fd in `finally`; removes master PCM when source is too short (<1 s); atomic manifest write.
+- **Docs/privacy:** `SKILL.md` version → 3.0.1; threshold text aligned with code; real temp-mail addresses and editor ID replaced with placeholders/examples in `SKILL.md` / `CHANGELOG.md` / `references/`.
+
+### Verification evidence (2026-12-25, offline/synthetic only — no credits spent)
+
+- `node --check` passes on all 8 scripts (`accounts.mjs`, `prep_audio.mjs`, `register_part.mjs`, `merge_transcripts.mjs`, `probe_states.cjs`, `pw_provision.cjs`, `pw_speedrun.cjs`, `pw_export_only.cjs`).
+- 61 synthetic checks in temp dirs pass: `prep_audio` 40 s clip split into 2 contiguous FLAC parts + existing-manifest refusal + missing-value refusal + <1 s cleanup; concurrent `register_part` on a 2-part synthetic manifest + part organization + no lock/tmp leftovers; `merge_transcripts` positive merge (timestamp shift, BOM-free SRT/VTT) plus rejection cases (manifest overlap/gap, malformed SRT cue, SRT≠VTT cue count, segment out of part bounds, missing `segments`) and mixed-language warning; Playwright CLI validation failures run before any browser launch (bad tags/phases/jobs/flac/manifest, non-elevenlabs verify link rejected without echoing it, bad href/state); `accounts.mjs` password preservation, omitted-flag field preservation, negative/missing value rejection, `use` before-only vs before+after credit semantics, mirror updates, and no password leakage in command output.
+- Regression re-merge of the archived v3 speedtest outputs with the hardened `merge_transcripts.mjs` (read-only inputs → temp output) is byte-identical: JSON 1,517,076 B, SRT 97,357 B, VTT 100,561 B (matching SHA-256).
+- Residual risk: no live ElevenLabs/Playwright run was done after these changes, to avoid burning credits. Behavior-affecting browser changes are validation/error-path hardening plus the sticky early-dialog guard and existing-link exclusion in `pw_speedrun.cjs`; run a small live smoke test before relying on a new speedrun.
+
 ## v3.0.0 — 2026-12-25
 
 Speed upgrade after validating the full pipeline on the same 55:40 `Lucifer_S05E04` video under a 15-min target (result: **~3–4.5 min** with pre-provisioned accounts), plus SQLite account persistence for monthly reuse.

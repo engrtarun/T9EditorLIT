@@ -27,6 +27,42 @@ if (!dirArg || !tag || !email || !phase) {
   console.error("usage: node pw_provision.cjs <dir> <tag> <email> <login|verify <link>|finish>");
   process.exit(1);
 }
+if (!["login", "verify", "finish"].includes(phase)) {
+  console.error("pw_provision: unknown phase (use login, verify, or finish): " + phase);
+  process.exit(1);
+}
+if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(tag)) {
+  console.error("pw_provision: tag must be a safe folder name (letters, digits, . _ -)");
+  process.exit(1);
+}
+if (phase === "verify") {
+  if (!link) { console.error("pw_provision: verify needs the emailed verification link"); process.exit(1); }
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)*elevenlabs\.io\//i.test(link)) {
+    console.error("pw_provision: verify link must be an https://*.elevenlabs.io/ URL");
+    process.exit(1);
+  }
+}
+function redactText(s) {
+  return String(s ?? "")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, (m) => {
+      if (!/(?:oobcode|apikey|token|access_token|id_token|verifyemail|\/app\/action)/i.test(m)) return m;
+      try {
+        const u = new URL(m.replace(/&amp;/g, "&"));
+        return u.origin + u.pathname + (u.search ? "?[REDACTED]" : "");
+      } catch {
+        return "[REDACTED_URL]";
+      }
+    })
+    .replace(/((?:oobCode|apiKey|token|code|access_token|id_token)=)[^&\s"'<>]+/gi, "$1[REDACTED]")
+    .replace(/((?:oobCode|apiKey|token|code|access_token|id_token)%3D)[^&\s"'<>]*/gi, "$1[REDACTED]");
+}
+function safeUrl(u) {
+  try { const x = new URL(u); return x.origin + x.pathname; } catch { return redactText(u).slice(0, 200); }
+}
+function safeResult(r) {
+  if (!r) return r;
+  return { ...r, url: r.url ? safeUrl(r.url) : undefined };
+}
 const DIR = path.resolve(dirArg);
 const PROF = path.join(DIR, "_profiles", tag);
 const STATES = path.join(DIR, "_states");
@@ -70,7 +106,8 @@ async function trySignIn(page) {
   await emailIn.click({ timeout: 6000 });
   await emailIn.fill(email);
   const pwIn = page.locator('input[type="password"]').first();
-  if (!(await pwIn.count())) return { status: "gate" };
+  const pwVisible = await pwIn.waitFor({ state: "visible", timeout: 3000 }).then(() => true).catch(() => false);
+  if (!pwVisible) return { status: "gate" };
   await pwIn.click({ timeout: 6000 });
   await pwIn.fill(PASSWORD);
   await page.waitForTimeout(300);
@@ -142,7 +179,7 @@ async function onboard(page) {
   }
   if (!/\/app\/home/.test(page.url())) {
     const body = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
-    throw new Error("onboard stuck url=" + page.url() + " body=" + body.slice(0, 300));
+    throw new Error("onboard stuck url=" + safeUrl(page.url()) + " body=" + body.slice(0, 300));
   }
 }
 async function finalize(ctx, page) {
@@ -163,7 +200,7 @@ async function finalize(ctx, page) {
   const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const cm = body.match(/([\d,]+)\s+credits remaining/i);
   await ctx.storageState({ path: path.join(STATES, tag + ".json") });
-  log("DONE credits=" + (cm ? cm[1] : "not found"), "url=" + page.url(), "total=" + ((Date.now() - T0) / 1000).toFixed(1) + "s");
+  log("DONE credits=" + (cm ? cm[1] : "not found"), "url=" + safeUrl(page.url()), "total=" + ((Date.now() - T0) / 1000).toFixed(1) + "s");
   console.log("RESULT " + JSON.stringify({ ok: true, tag, email, phase, credits: cm ? cm[1] : null }));
 }
 
@@ -179,14 +216,20 @@ async function finalize(ctx, page) {
   try {
     if (phase === "login") {
       const r = await trySignIn(page);
-      log("login attempt result:", JSON.stringify(r), "url=" + page.url());
+      log("login attempt result:", JSON.stringify(safeResult(r)), "url=" + safeUrl(page.url()));
       if (r.status === "leaving" || /\/app\/onboarding|\/app\/home/.test(r.url || "")) {
         await page.waitForTimeout(1500);
         if (/\/app\/onboarding/.test(page.url())) await onboard(page);
         await finalize(ctx, page);
       } else {
         const body = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 220);
-        console.log("RESULT " + JSON.stringify({ ok: r.status === "gate", tag, email, phase, status: r.status, snippet: body }));
+        console.log("RESULT " + JSON.stringify({
+          ok: false, tag, email, phase, status: r.status,
+          needs_verification: r.status === "gate",
+          url: safeUrl(page.url()),
+          snippet: body,
+        }));
+        process.exitCode = 1;
       }
     } else if (phase === "verify") {
       if (!link) throw new Error("verify needs link");
@@ -199,10 +242,10 @@ async function finalize(ctx, page) {
         await page.waitForTimeout(1800);
       }
       // Do not log the link (contains one-time oobCode/apiKey).
-      log("after verify link ->", new URL(page.url()).origin + new URL(page.url()).pathname);
+      log("after verify link ->", safeUrl(page.url()));
       if (/\/app\/sign-in/.test(page.url())) {
         const r = await trySignIn(page);
-        log("post-verify sign-in:", JSON.stringify(r));
+        log("post-verify sign-in:", JSON.stringify(safeResult(r)));
         if (r.status === "gate") throw new Error("GATE after verify; need newer link");
         await page.waitForTimeout(1500);
       }
@@ -217,7 +260,7 @@ async function finalize(ctx, page) {
       await page.waitForTimeout(4000);
       if (/\/app\/sign-in/.test(page.url())) {
         const r = await trySignIn(page);
-        log("finish sign-in:", JSON.stringify(r));
+        log("finish sign-in:", JSON.stringify(safeResult(r)));
         if (r.status === "gate") throw new Error("GATE; need link");
         await page.waitForTimeout(1500);
       }
@@ -227,9 +270,9 @@ async function finalize(ctx, page) {
       throw new Error("unknown phase " + phase);
     }
   } catch (e) {
-    log("ERROR", String(e.stack || e).slice(0, 500));
+    log("ERROR", redactText(String(e.stack || e)).slice(0, 500));
     await page.screenshot({ path: path.join(STATES, tag + "_" + phase + "_error.png") }).catch(() => {});
-    console.log("RESULT " + JSON.stringify({ ok: false, tag, email, phase, error: String(e).slice(0, 280), url: page.url() }));
+    console.log("RESULT " + JSON.stringify({ ok: false, tag, email, phase, error: redactText(String(e)).slice(0, 280), url: safeUrl(page.url()) }));
     process.exitCode = 1;
   } finally {
     await ctx.close();

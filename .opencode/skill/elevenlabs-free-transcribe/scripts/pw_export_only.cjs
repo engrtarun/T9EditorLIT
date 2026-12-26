@@ -38,8 +38,32 @@ function parseArgs(argv) {
     console.error("usage: node pw_export_only.cjs --dir <transcriptDir> --tag <tag> --href </app/speech-to-text/editor/...> [--raw <rawDir>] [--state <stateJson>]");
     process.exit(1);
   }
-  if (!/^\/app\/speech-to-text\/editor\//.test(a.href)) { console.error("pw_export_only: --href must start with /app/speech-to-text/editor/"); process.exit(1); }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(a.tag)) { console.error("pw_export_only: --tag must be a safe filename (letters, digits, . _ -)"); process.exit(1); }
+  if (!/^\/app\/speech-to-text\/editor\/[A-Za-z0-9_-]+$/.test(a.href)) { console.error("pw_export_only: --href must be /app/speech-to-text/editor/<id>"); process.exit(1); }
   return a;
+}
+
+function validateExportFile(kind, file) {
+  const size = fs.statSync(file).size;
+  if (!size) throw new Error(`${kind.toUpperCase()} export empty: ${file}`);
+  const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  if (kind === "json") {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { throw new Error("JSON export invalid: " + e.message); }
+    if (!obj || !Array.isArray(obj.segments)) throw new Error("JSON export missing segments array");
+    return { size, info: "segments=" + obj.segments.length };
+  }
+  if (!text.trim()) throw new Error(`${kind.toUpperCase()} export empty: ${file}`);
+  if (kind === "srt") {
+    if (!text.includes("-->")) throw new Error("SRT export has no cues");
+    return { size, info: "cues=" + (text.match(/-->/g) || []).length };
+  }
+  if (kind === "vtt") {
+    if (!text.startsWith("WEBVTT")) throw new Error("VTT export does not start with WEBVTT");
+    if (!text.includes("-->")) throw new Error("VTT export has no cues");
+    return { size, info: "cues=" + (text.match(/-->/g) || []).length };
+  }
+  return { size, info: "" };
 }
 
 const args = parseArgs(process.argv);
@@ -138,7 +162,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ]);
     const jsonPath = path.join(RAW, TAG + ".json");
     await dlJson.saveAs(jsonPath);
-    log("JSON", dlJson.suggestedFilename(), fs.statSync(jsonPath).size + "B", "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
+    const jStat = validateExportFile("json", jsonPath);
+    log("JSON", dlJson.suggestedFilename(), jStat.size + "B", jStat.info, "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
     await sleep(500);
     if (await dlBtn.isVisible().catch(() => false)) await page.keyboard.press("Escape").catch(() => {});
     await sleep(400);
@@ -184,7 +209,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     if (!dlSrt) throw new Error("SRT download failed: " + srtErr);
     await dlSrt.saveAs(srtPath);
-    log("SRT", dlSrt.suggestedFilename(), fs.statSync(srtPath).size + "B", "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
+    const sStat = validateExportFile("srt", srtPath);
+    log("SRT", dlSrt.suggestedFilename(), sStat.size + "B", sStat.info, "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
     await sleep(500);
 
     // ---- VTT ----
@@ -209,7 +235,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     if (!dlVtt) throw new Error("VTT download failed: " + vttErr);
     await dlVtt.saveAs(vttPath);
-    log("VTT", dlVtt.suggestedFilename(), fs.statSync(vttPath).size + "B", "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
+    const vStat = validateExportFile("vtt", vttPath);
+    log("VTT", dlVtt.suggestedFilename(), vStat.size + "B", vStat.info, "+" + ((Date.now() - t) / 1000).toFixed(1) + "s");
 
     console.log("EXPORT_OK tag=" + TAG + " total=" + ((Date.now() - T0) / 1000).toFixed(1) + "s");
   } catch (e) {

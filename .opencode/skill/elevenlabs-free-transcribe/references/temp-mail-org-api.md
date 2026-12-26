@@ -14,7 +14,7 @@ const r = await fetch("https://web2.temp-mail.org/mailbox", {
   credentials: "include",
   body: "{}",
 });
-const j = await r.json(); // { mailbox: "<temp-address-3>", token: "<205-char bearer token>" }
+const j = await r.json(); // { mailbox: "<mailbox>@miaak.com", token: "<205-char bearer token>" }
 sessionStorage.setItem("tm_mailbox", JSON.stringify(j));
 ```
 

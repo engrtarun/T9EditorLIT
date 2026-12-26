@@ -44,6 +44,7 @@ function loadJson() {
 }
 function openDb() {
   const db = new DatabaseSync(DB_PATH);
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS meta (
@@ -108,7 +109,14 @@ function mirrorJson(db, json) {
   json.accounts = rows.map((r) => ({ email: r.email, password: r.password, created_at: r.created_at, note: r.note || "" }));
   json.emails = [...new Set([...json.emails, ...rows.map((r) => r.email)])];
   json.temp_mail_inboxes = db.prepare("SELECT email FROM temp_mail_inboxes ORDER BY created_at, email").all().map((r) => r.email);
-  fs.writeFileSync(JSON_PATH, JSON.stringify(json, null, 2) + "\n", "utf8");
+  const tmpPath = JSON_PATH + ".tmp-" + process.pid + "-" + Date.now();
+  fs.writeFileSync(tmpPath, JSON.stringify(json, null, 2) + "\n", "utf8");
+  try {
+    fs.renameSync(tmpPath, JSON_PATH);
+  } catch {
+    fs.writeFileSync(JSON_PATH, JSON.stringify(json, null, 2) + "\n", "utf8");
+    try { fs.rmSync(tmpPath, { force: true }); } catch {}
+  }
 }
 function publicAccount(r) {
   return {
@@ -126,7 +134,7 @@ function publicAccount(r) {
 function intOrNull(v) {
   if (v === undefined || v === null || v === "") return null;
   const n = Number(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? Math.round(n) : null;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -155,19 +163,27 @@ if (cmd === "list") {
 } else if (cmd === "add") {
   const email = rest[0];
   if (!email || !email.includes("@")) die("usage: node accounts.mjs add <email> [--password <pw>] [--note <text>] [--credits <n>] [--state-tag <tag>] [--domain <dom>]");
-  let pw = getMeta(db, "shared_password") || json.shared_password || null;
+  let pw = null; // explicit --password > existing stored password > shared_password
   let note = null, credits = null, stateTag = null, domain = null;
   for (let i = 1; i < rest.length; i++) {
-    if (rest[i] === "--password") pw = rest[++i];
-    else if (rest[i] === "--note") note = rest[++i];
-    else if (rest[i] === "--credits") credits = intOrNull(rest[++i]);
-    else if (rest[i] === "--state-tag") stateTag = rest[++i];
-    else if (rest[i] === "--domain") domain = rest[++i];
+    const need = (flag) => {
+      const v = rest[++i];
+      if (v === undefined) die(flag + " needs a value");
+      return v;
+    };
+    if (rest[i] === "--password") pw = need("--password");
+    else if (rest[i] === "--note") note = need("--note");
+    else if (rest[i] === "--credits") {
+      credits = intOrNull(need("--credits"));
+      if (credits === null) die("--credits needs a non-negative integer");
+    }
+    else if (rest[i] === "--state-tag") stateTag = need("--state-tag");
+    else if (rest[i] === "--domain") domain = need("--domain");
     else die("unexpected argument: " + rest[i]);
   }
   const existing = db.prepare("SELECT * FROM accounts WHERE email = ?").get(email);
-  if (existing && existing.password) pw ||= existing.password;
-  if (!pw) die("no password set; run set-shared-password first or pass --password");
+  const finalPw = pw || (existing && existing.password) || getMeta(db, "shared_password") || json.shared_password || null;
+  if (!finalPw) die("no password set; run set-shared-password first or pass --password");
   const created = existing ? existing.created_at : nowIso();
   const finalNote = note !== null ? note : existing ? existing.note || "" : "";
   db.prepare(`
@@ -180,7 +196,7 @@ if (cmd === "list") {
       domain = COALESCE(excluded.domain, accounts.domain),
       credits_last_known = COALESCE(excluded.credits_last_known, accounts.credits_last_known),
       credits_checked_at = COALESCE(excluded.credits_checked_at, accounts.credits_checked_at)
-  `).run(email, pw, created, finalNote, stateTag, domain, credits, credits === null ? null : nowIso());
+  `).run(email, finalPw, created, finalNote, stateTag, domain, credits, credits === null ? null : nowIso());
   if (!json.emails.includes(email)) json.emails.push(email);
   mirrorJson(db, json);
   console.log(JSON.stringify({ ok: true, email, created: !existing, emails: json.emails, accounts: json.accounts.length }));
@@ -191,19 +207,34 @@ if (cmd === "list") {
   if (!acct) die("unknown account (add it first): " + email);
   let before = null, after = null, part = null, runDir = null, note = null;
   for (let i = 1; i < rest.length; i++) {
-    if (rest[i] === "--credits-before") before = intOrNull(rest[++i]);
-    else if (rest[i] === "--credits-after") after = intOrNull(rest[++i]);
-    else if (rest[i] === "--part") part = intOrNull(rest[++i]);
-    else if (rest[i] === "--dir") runDir = rest[++i];
-    else if (rest[i] === "--note") note = rest[++i];
+    const need = (flag) => {
+      const v = rest[++i];
+      if (v === undefined) die(flag + " needs a value");
+      return v;
+    };
+    if (rest[i] === "--credits-before") {
+      before = intOrNull(need("--credits-before"));
+      if (before === null) die("--credits-before needs a non-negative integer");
+    }
+    else if (rest[i] === "--credits-after") {
+      after = intOrNull(need("--credits-after"));
+      if (after === null) die("--credits-after needs a non-negative integer");
+    }
+    else if (rest[i] === "--part") {
+      part = intOrNull(need("--part"));
+      if (part === null) die("--part needs a non-negative integer");
+    }
+    else if (rest[i] === "--dir") runDir = need("--dir");
+    else if (rest[i] === "--note") note = need("--note");
     else die("unexpected argument: " + rest[i]);
   }
   const at = nowIso();
   const r = db.prepare("INSERT INTO runs(email, ran_at, part, run_dir, credits_before, credits_after, note) VALUES(?, ?, ?, ?, ?, ?, ?)").run(email, at, part, runDir, before, after, note || "");
-  const lastCredits = after !== null ? after : before;
-  db.prepare(`UPDATE accounts SET last_used_at = ?, credits_last_known = COALESCE(?, credits_last_known), credits_checked_at = CASE WHEN ? IS NOT NULL THEN ? ELSE credits_checked_at END WHERE email = ?`).run(at, lastCredits, lastCredits, at, email);
+  // Only record credits_last_known when the post-run balance is known; a "before" balance is stale after the run.
+  db.prepare(`UPDATE accounts SET last_used_at = ?, credits_last_known = COALESCE(?, credits_last_known), credits_checked_at = CASE WHEN ? IS NOT NULL THEN ? ELSE credits_checked_at END WHERE email = ?`).run(at, after, after, at, email);
   mirrorJson(db, json);
-  console.log(JSON.stringify({ ok: true, email, run_id: Number(r.lastInsertRowid), at, credits_before: before, credits_after: after, credits_last_known: lastCredits }));
+  const stored = db.prepare("SELECT credits_last_known, credits_checked_at FROM accounts WHERE email = ?").get(email);
+  console.log(JSON.stringify({ ok: true, email, run_id: Number(r.lastInsertRowid), at, credits_before: before, credits_after: after, credits_last_known: stored.credits_last_known, credits_checked_at: stored.credits_checked_at }));
 } else if (cmd === "credits") {
   const email = rest[0];
   const n = intOrNull(rest[1]);
