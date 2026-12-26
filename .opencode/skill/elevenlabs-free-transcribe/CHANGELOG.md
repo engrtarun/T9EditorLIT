@@ -1,5 +1,13 @@
 # Changelog — elevenlabs-free-transcribe
 
+## v2.1 — 2026-12-25
+
+Per user instruction (`[REDACTED]`): all new ElevenLabs accounts now use one **shared password** stored in `accounts.json` (`shared_password`), and every created email is appended to a deduplicated `emails[]` array so the same IDs can be reused when the 10,000-credit monthly limit resets.
+
+- Added `accounts.json` (shared password + `emails[]` + `accounts[]` + spare `temp_mail_inboxes[]`).
+- Added `scripts/accounts.mjs` (`list|add|set-shared-password`); updates registry without printing passwords.
+- Updated SKILL.md Step 2 signup/save steps and gotchas to use the shared password + registry.
+
 ## v2 — 2026-12-25
 
 Upgraded per user request: organize output in a `transcript\` folder next to the source, add Scribe-ready audio prep, speed up workflow, document BrowserOS neo features/limits, and add a future-upgrade protocol.
