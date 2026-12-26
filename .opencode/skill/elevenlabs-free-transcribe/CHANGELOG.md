@@ -1,5 +1,23 @@
 # Changelog — elevenlabs-free-transcribe
 
+## v3.0.0 — 2026-12-25
+
+Speed upgrade after validating the full pipeline on the same 55:40 `Lucifer_S05E04` video under a 15-min target (result: **~3–4.5 min** with pre-provisioned accounts), plus SQLite account persistence for monthly reuse.
+
+- **SQLite account registry:** `scripts/accounts.mjs` now uses Node's built-in `node:sqlite` → canonical `<skill>/accounts.db` (`meta`, `accounts`, `runs`, `temp_mail_inboxes`; WAL) and mirrors `accounts.json` for compatibility. New commands: `use` (logs a run + credits before/after + updated balance), `credits`, `sync` (idempotent JSON→SQLite import), `reuse` (monthly-reuse candidates sorted by remaining credits / last used); `add` accepts `--state-tag`, `--domain`, `--credits`, `--note`. Existing 14 accounts migrated; live post-run balances stored (a5 2,345; a6 2,334; a4 636; a7 2,326).
+- **New Playwright helpers:** `scripts/pw_provision.cjs` (headless login/verify/finish onboarding, persistent profile + saved `_states/<tag>.json`, reads password from accounts.json), `scripts/probe_states.cjs` (parallel credit probe), `scripts/pw_speedrun.cjs` (parallel 4-part timed run with jobs JSON, completion detection, export, result JSON), `scripts/pw_export_only.cjs` (recover export for an already-transcribed part by editor href).
+- **Export fixes:** `ensureExportMenu()` handles Radix Export-menu click race (a7 part4 timeout in timed run → recovery in 35.2 s); JSON download timeout 30 s; SRT download timeout 20 s + 4 retries; Generate-subtitles step tolerant when button absent.
+- **New references:** `references/parallel-speedrun.md` (verified runbook, timings, validation checklist, lessons); `references/temp-mail-org-api.md` (temp-mail.org web2 API snippets, known-good domains, failed providers).
+- **SKILL.md v3:** v3 fast path section, updated measured numbers, SQLite monthly-reuse workflow, gotchas (export race, SRT timeout, manifest/audio mismatch invalidates exports, one-time verification links, timing honesty).
+
+### Verification evidence (2026-12-25, `transcript_speedtest\`)
+
+- Fresh FLAC parts (835.072 / 836.285 / 831.502 / 837.204 s; 4 prep from scratch) re-transcribed with pre-provisioned accounts: a5 (acebote), a6 (miaak), a4 (obcma), a7 (new temp-mail.org `miaak.com` account; verify link pulled through `web2.temp-mail.org` API in BrowserOS page context).
+- Timed runner: **178.56 s wall** (22:44:54 → 22:47:54 local; node-reported 178.6 s) — transcriptions 78.2 / 76.2 / 78.5 / 77.5 s; exports 79.3 / 81.0 / 79.6 s (a7 click timeout). Credits: 10,000→2,345 / 10,000→2,334 / 8,258→636 / 10,000→2,326 ≈ 9.167 credits/s.
+- a7 export retry: **35.2 s** node time (JSON 7.0 s, subs gen 2.5 s, SRT 13.6 s, VTT 2.6 s) → final merged files 22:49:19 local (**~4 min 25 s** end-to-end from timed-run start).
+- Final output: JSON 1,517,076 B / SRT 97,357 B / VTT 100,561 B (UTF-8 no BOM), 4/4 manifest parts done, 598 segments, 11,892 words, 799 SRT = 799 VTT cues, 0 overlaps/negative/out-of-range, last cue 3290.004 s (original v2.2: 3290.024 s); 98.8% avg word coverage vs original (only 18.2 s music cue and door-sound cue missed); tail silence confirmed by `ffmpeg silencedetect -35dB` (~54 s).
+- Scripts verified: `node --check` on all new/updated scripts; `accounts.mjs sync/list/reuse/use/add` run live against migrated registry; `pw_provision.cjs verify` live (a7 → state saved, credits confirmed 10,000 by `probe_states.cjs`); `pw_speedrun.cjs` live (3/4+transcribe all 4); `pw_export_only.cjs` verified twice: `pw_export_a7.cjs` recovery live 35.2 s, then the shipped `scripts\pw_export_only.cjs` itself live **22.2 s** against a7 (`/app/speech-to-text/editor/<editorId>`) → JSON 323,380 B (+6.8 s), no Generate button (subtitles cached, +2.9 s), SRT 20,077 B (+2.5 s), VTT 20,741 B (+2.2 s) — byte sizes match the verified files.
+
 ## v2.2 — 2026-12-25
 
 Long-video upgrade after live 55:40 `Lucifer_S05E04` (1.33 GB MKV, 5.1 EAC3 + AAC) run across 4 free accounts.
