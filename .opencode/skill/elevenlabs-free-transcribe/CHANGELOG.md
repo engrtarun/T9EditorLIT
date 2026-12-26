@@ -1,5 +1,15 @@
 # Changelog — elevenlabs-free-transcribe
 
+## v2.2 — 2026-12-25
+
+Long-video upgrade after live 55:40 `Lucifer_S05E04` (1.33 GB MKV, 5.1 EAC3 + AAC) run across 4 free accounts.
+
+- **`prep_audio.mjs` fast default:** single ffmpeg decode → 16 kHz mono PCM, Node RMS/peak gain normalization (~-16 LUFS RMS, peak -1.5 dBFS), Node silence scan, sample-exact equal parts, short FLAC encodes. 55:40 video → 4 FLAC parts in **15.6 s**. Progress lines go to **stderr** so a guarded shell doesn't look stuck.
+- **`--loudnorm` slow HQ path kept optional:** 2-pass EBU R128 on the same 5.1 EAC3 MKV ran **>10 min CPU without finishing pass 1** and was killed; use only for short clips when EBU R128 exactness matters.
+- **Account registry v2.1 confirmed:** 4 accounts saved in `accounts.json` emails[]; new accounts use the shared password (user rule 2026-12-25); rotation works sequentially in the same browser profile.
+- **SKILL.md updates:** completion signal for long parts = `You're low on credits` dialog (editor link appears early as placeholder); 3-run rotation batching under the 60 s `run` cap; temp-mail inbox must be refreshed at `/en/` not stale `/view/` URLs; `page.fill`/`click` require fresh refs; VTT retry may create `(1)` duplicate; trailing-gap QA with `ffmpeg -sseof -120 silencedetect`.
+- **Live verification (2026-12-25):** `<Downloads>\Telegram Desktop\Lucifer_S05E04_1080p_10bit_BluRay_HEVC_Hindi_DDP_5_1_+_English_AAC.mkv` → `transcript\` folder: 4 parts (835.072 + 836.285 + 831.502 + 837.204 = 3340.064 s; FLAC total 57.7 MB), all `hin`, merged 593 segments, **801 SRT cues = 801 VTT cues**, 11,901 `words[]` tokens (5,953 real + 5,948 whitespace), last cue 3290.024 s, trailing audio silence 3285.62 → 3340.064 s (50.04 s gap explained), final JSON 1.45 MB / SRT 95.3 KB / VTT 98.4 KB. Timings: upload 4.4–4.7 s/part, transcribe ~88–100 s/part, ~7,600 credits/part (≈30.6k total across 4 accounts). Tabs from the run closed after completion (only user's YouTube tab left).
+
 ## v2.1 — 2026-12-25
 
 Per user instruction (`[REDACTED]`): all new ElevenLabs accounts now use one **shared password** stored in `accounts.json` (`shared_password`), and every created email is appended to a deduplicated `emails[]` array so the same IDs can be reused when the 10,000-credit monthly limit resets.
