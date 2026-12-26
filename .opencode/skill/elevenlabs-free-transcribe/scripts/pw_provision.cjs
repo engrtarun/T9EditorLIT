@@ -8,19 +8,12 @@
 //
 // <dir>  work folder; profiles go to <dir>/_profiles/<tag>, saved auth state to <dir>/_states/<tag>.json
 // Password is read from this skill's accounts.json (account entry, else shared_password); never printed.
-// Set PLAYWRIGHT_PATH if playwright is not resolvable from here or C:/Users/<user>/Music/tott/node_modules.
+// Playwright resolution: PLAYWRIGHT_PATH env, require("playwright") (skill-local node_modules),
+// or cwd node_modules (see playwright_resolve.cjs).
 
 const fs = require("node:fs");
 const path = require("node:path");
-
-function loadPlaywright() {
-  const candidates = [process.env.PLAYWRIGHT_PATH, "playwright", "C:/Users/<user>/Music/tott/node_modules/playwright"];
-  for (const c of candidates) {
-    if (!c) continue;
-    try { return require(c); } catch {}
-  }
-  throw new Error("playwright not found; set PLAYWRIGHT_PATH to the playwright package folder");
-}
+const { loadPlaywright } = require("./playwright_resolve.cjs");
 
 const [dirArg, tag, email, phase, link] = process.argv.slice(2);
 if (!dirArg || !tag || !email || !phase) {
@@ -67,10 +60,22 @@ const DIR = path.resolve(dirArg);
 const PROF = path.join(DIR, "_profiles", tag);
 const STATES = path.join(DIR, "_states");
 const SKILL_DIR = path.join(__dirname, "..");
-const accounts = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "accounts.json"), "utf8"));
+const accountsPath = path.join(SKILL_DIR, "accounts.json");
+let accounts = {};
+if (fs.existsSync(accountsPath)) {
+  try {
+    accounts = JSON.parse(fs.readFileSync(accountsPath, "utf8").replace(/^\uFEFF/, ""));
+  } catch (e) {
+    console.error("pw_provision: accounts.json is not valid JSON: " + e.message);
+    process.exit(1);
+  }
+}
 const accountRow = (accounts.accounts || []).find((a) => a.email === email);
 const PASSWORD = (accountRow && accountRow.password) || accounts.shared_password;
-if (!PASSWORD) { console.error("pw_provision: no password for " + email + " and no shared_password in accounts.json"); process.exit(1); }
+if (!PASSWORD) {
+  console.error("pw_provision: no password for " + email + " and no shared_password in accounts.json — run: node scripts/accounts.mjs set-shared-password <pw> (or accounts.mjs add <email> --password <pw>)");
+  process.exit(1);
+}
 fs.mkdirSync(PROF, { recursive: true });
 fs.mkdirSync(STATES, { recursive: true });
 

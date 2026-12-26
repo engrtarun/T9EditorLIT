@@ -1,5 +1,23 @@
 # Changelog — elevenlabs-free-transcribe
 
+## v3.0.2 — 2026-12-25
+
+Portable/shareable pass — removed machine-specific paths so another user/PC or a friend's agent can run the skill from any folder.
+
+- **Portable docs:** `SKILL.md` + `references/parallel-speedrun.md` now use `$SKILL` / `<skillDir>` / `<browserDownloads>` / `<vault>` placeholders instead of hardcoded Windows user paths. Added **Requirements & portable setup** (Node ≥ 22.5, `ffmpeg`, `ffprobe`, Playwright + Chromium, optional BrowserOS neo/Bun) and an explicit sharing warning: do **not** share `accounts.db` / `accounts.json` / `accounts.txt` (personal credentials); a fresh machine auto-creates an empty registry.
+- **Portable Playwright resolution:** new shared `scripts/playwright_resolve.cjs` (`PLAYWRIGHT_PATH` → `require("playwright")` → current working directory's `node_modules`) used by `pw_provision.cjs`, `pw_speedrun.cjs`, `pw_export_only.cjs`, `probe_states.cjs`; removed the hardcoded per-user Playwright fallback path.
+- **New `scripts/setup_check.mjs`:** portable preflight checking Node ≥ 22.5, built-in `node:sqlite`, `ffmpeg`, `ffprobe`, Playwright package + Chromium binary, and registry presence; prints no secrets and exits 1 if anything required is missing.
+- **`pw_provision.cjs`:** handles a missing `accounts.json` (fresh machine) with an actionable `set-shared-password` / `add` message instead of an ENOENT crash.
+- **Share-ready copy:** synced code/docs to the external share folder **without** personal `accounts.db`/`accounts.json` (credentials stay only in the original skill dir).
+
+### Verification evidence (2026-12-25, offline/synthetic only — no credits spent)
+
+- `node --check` passes on all 10 scripts: `accounts.mjs`, `prep_audio.mjs`, `register_part.mjs`, `merge_transcripts.mjs`, `setup_check.mjs`, `playwright_resolve.cjs`, `probe_states.cjs`, `pw_provision.cjs`, `pw_speedrun.cjs`, `pw_export_only.cjs`.
+- `setup_check.mjs` live run: Node v24.18.0 OK, `node:sqlite` OK, ffmpeg OK, ffprobe OK, Playwright resolved via cwd `node_modules`, Chromium binary OK → `SETUP OK`.
+- Portability/secret scans: no hardcoded user-profile or local-machine paths remain in skill code/docs; share copy has no `accounts.db`/`accounts.json`, no registry emails/passwords, and passes `setup_check.mjs` there.
+- Existing 61-check synthetic suite passes; 14 fresh-machine checks pass (empty registry auto-created by `accounts.mjs`, `pw_provision.cjs` gives the actionable missing-password message, Playwright resolution works via `PLAYWRIGHT_PATH` and cwd `node_modules`).
+- Residual risk: no live ElevenLabs/Playwright browser run after v3.0.2 (path/loader/doc-only changes; loader tested for resolution + Chromium binary presence).
+
 ## v3.0.1 — 2026-12-25
 
 Audit/hardening pass. No workflow or output-format change; verified v3.0.0 speedtest files and timings are untouched. Fixes confirmed logic/state bugs and removes sensitive examples from docs.

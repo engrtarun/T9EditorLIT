@@ -7,19 +7,12 @@
 //                           [--raw <rawDir>] [--state <stateJson>]
 //
 // Defaults: raw=<dir>/_raw_exports, state=<dir>/_states/<tag>.json.
-// Set PLAYWRIGHT_PATH if playwright is not resolvable from here or C:/Users/<user>/Music/tott/node_modules.
+// Playwright resolution: PLAYWRIGHT_PATH env, require("playwright") (skill-local node_modules),
+// or cwd node_modules (see playwright_resolve.cjs).
 
 const fs = require("node:fs");
 const path = require("node:path");
-
-function loadPlaywright() {
-  const candidates = [process.env.PLAYWRIGHT_PATH, "playwright", "C:/Users/<user>/Music/tott/node_modules/playwright"];
-  for (const c of candidates) {
-    if (!c) continue;
-    try { return require(c); } catch {}
-  }
-  throw new Error("playwright not found; set PLAYWRIGHT_PATH to the playwright package folder");
-}
+const { loadPlaywright } = require("./playwright_resolve.cjs");
 
 function parseArgs(argv) {
   const a = { dir: null, tag: null, href: null, raw: null, state: null };

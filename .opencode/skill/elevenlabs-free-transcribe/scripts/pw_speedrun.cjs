@@ -16,19 +16,14 @@
 //
 // Prerequisite: accounts provisioned earlier with pw_provision.cjs (login/verify) or equivalent saved
 // storageState; jobs run in parallel with separate browser contexts. No login happens inside the timer.
-// Set PLAYWRIGHT_PATH if playwright is not resolvable from here or C:/Users/<user>/Music/tott/node_modules.
+// Exit code: 0 only when every job transcribed, exported and validated; 1 if any job failed
+// (see _raw_exports/speedtest_result.json + FAILED_COUNT/FAILED_TAGS; recover exported-less jobs with pw_export_only.cjs).
+// Playwright resolution: PLAYWRIGHT_PATH env, require("playwright") (skill-local node_modules),
+// or cwd node_modules (see playwright_resolve.cjs).
 
 const fs = require("node:fs");
 const path = require("node:path");
-
-function loadPlaywright() {
-  const candidates = [process.env.PLAYWRIGHT_PATH, "playwright", "C:/Users/<user>/Music/tott/node_modules/playwright"];
-  for (const c of candidates) {
-    if (!c) continue;
-    try { return require(c); } catch {}
-  }
-  throw new Error("playwright not found; set PLAYWRIGHT_PATH to the playwright package folder");
-}
+const { loadPlaywright } = require("./playwright_resolve.cjs");
 
 function parseArgs(argv) {
   const a = { dir: null, base: null, jobs: null, raw: null };
@@ -504,14 +499,23 @@ async function exportAll(page, job) {
     return r;
   }));
   await browser.close();
+  const results = resultsSettled.map((x, i) => (x.status === "fulfilled" ? x.value : { tag: jobs[i] && jobs[i].tag, error: String(x.reason) }));
+  const failed = results.filter((r) => !r || r.error || !r.files || !r.files.json || !r.files.srt || !r.files.vtt);
   const out = {
     startedAt: new Date(T0).toISOString(),
     finishedAt: new Date().toISOString(),
     wallSec: (Date.now() - T0) / 1000,
+    ok: failed.length === 0,
+    failedCount: failed.length,
     note: "Timed run from pre-provisioned authenticated states; no login inside timed window.",
-    results: results.map((x) => (x.status === "fulfilled" ? x.value : { error: String(x.reason) })),
+    results,
   };
   fs.writeFileSync(path.join(RAW, "speedtest_result.json"), JSON.stringify(out, null, 2));
   console.log("SUMMARY", JSON.stringify(out.results.map((r) => ({ tag: r.tag, transcribeSec: r.stages && r.stages.transcribeSec, uploadMs: r.stages && r.stages.uploadMs, exportSec: r.stages && r.stages.exportSec, totalSec: r.totalSec, error: r.error && r.error.split("\n")[0].slice(0, 160) }))));
+  console.log("FAILED_COUNT", failed.length);
+  if (failed.length) {
+    console.log("FAILED_TAGS", failed.map((r) => (r && r.tag) || "unknown").join(","));
+    process.exitCode = 1;
+  }
   console.log("WALL_SEC", out.wallSec.toFixed(1));
 })().catch((e) => { console.error("FATAL", e); process.exit(1); });

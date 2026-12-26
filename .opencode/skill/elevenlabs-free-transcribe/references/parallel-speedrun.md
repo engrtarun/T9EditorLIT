@@ -1,4 +1,4 @@
-# Parallel speedrun (v3.0.0) — verified 2026-12-25
+# Parallel speedrun (v3.x) — verified 2026-12-25
 
 Validated on `Lucifer_S05E04_1080p_10bit_BluRay_HEVC_Hindi_DDP_5_1_+_English_AAC.mkv`
 (55:40 / 3340.064 s) in `transcript_speedtest\`:
@@ -18,12 +18,14 @@ Validated on `Lucifer_S05E04_1080p_10bit_BluRay_HEVC_Hindi_DDP_5_1_+_English_AAC
 Credits measured per part (post-run probes): a5 10,000→2,345 (part 1), a6 10,000→2,334 (part 2),
 a4 8,258→636 (part 3), a7 10,000→2,326 (part 4) = **~9.167 credits/s (~550/min)**.
 
+Set `$SKILL` to this skill folder (see `SKILL.md` → Requirements & portable setup). No machine-specific paths are required.
+
 ## Step-by-step
 
 ### 0. Prep audio (fresh, once)
 
 ```powershell
-node "<skill>\scripts\prep_audio.mjs" "<video>"
+node "$SKILL/scripts/prep_audio.mjs" "<video>"
 ```
 
 Check manifest `parts[]` bounds. **Never combine exports from audio whose bounds differ from the
@@ -43,11 +45,11 @@ manifest, not because of Scribe. If audio must be regenerated, re-transcribe; do
 - Immediately run headless verify (link can expire/be single-use):
 
 ```powershell
-node "C:\...\scripts\pw_provision.cjs" "<workDir>" <tag> "<email>" verify "<link>"
+node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify "<link>"
 ```
 
-- Record the account in SQLite: `accounts.mjs add <email> --state-tag <tag> --domain <domain> --note "..."`.
-- Confirm states/credits: `node scripts\probe_states.cjs "<workDir>" a4 a5 a6 a7`
+- Record the account in SQLite: `node "$SKILL/scripts/accounts.mjs" add <email> --state-tag <tag> --domain <domain> --note "..."`.
+- Confirm states/credits: `node "$SKILL/scripts/probe_states.cjs" "<workDir>" a4 a5 a6 a7`
 
 ### 2. Jobs file
 
@@ -67,7 +69,7 @@ States default to `<workDir>\_states\<tag>.json`; optional `"state"` per job ove
 ### 3. Timed parallel run
 
 ```powershell
-node "C:\...\scripts\pw_speedrun.cjs" --dir "<workDir>" --base "<basename>"
+node "$SKILL/scripts/pw_speedrun.cjs" --dir "<workDir>" --base "<basename>"
 ```
 
 - Runs all jobs in parallel (distinct auth states, one Chromium context each, headless).
@@ -75,27 +77,27 @@ node "C:\...\scripts\pw_speedrun.cjs" --dir "<workDir>" --base "<basename>"
 - If a job logged a transcribe `href` but export failed:
 
 ```powershell
-node "C:\...\scripts\pw_export_only.cjs" --dir "<workDir>" --tag "<tag>" --href "/app/speech-to-text/editor/<id>"
+node "$SKILL/scripts/pw_export_only.cjs" --dir "<workDir>" --tag "<tag>" --href "/app/speech-to-text/editor/<id>"
 ```
 
 ### 4. Register + merge
 
 ```powershell
-node "C:\...\scripts\register_part.mjs" "<workDir>" --basename "<base>" --index 0 --lang hin --json "<raw>\a5.json" --srt "<raw>\a5.srt" --vtt "<raw>\a5.vtt"
+node "$SKILL/scripts/register_part.mjs" "<workDir>" --basename "<base>" --index 0 --lang hin --json "<raw>\a5.json" --srt "<raw>\a5.srt" --vtt "<raw>\a5.vtt"
 # ... index 1..3 for each part ...
-node "C:\...\scripts\merge_transcripts.mjs" "<workDir>" --basename "<base>"
+node "$SKILL/scripts/merge_transcripts.mjs" "<workDir>" --basename "<base>"
 ```
 
 - `register_part.mjs` serializes manifest read-modify-write with a lock file and writes atomically; it validates the raw exports before marking a part done.
 - `merge_transcripts.mjs` rejects non-contiguous/overlapping manifest bounds, malformed JSON/SRT/VTT, segments/cues outside part bounds, and SRT≠VTT cue counts; writes finals atomically. Mixed language codes warn (first code used).
-- v3.0.1 hardening was offline-verified (no credits re-burned; real `transcript_speedtest` re-merge byte-identical); live timings above are from the v3.0.0 run.
+- v3.0.1 hardening was offline-verified (no credits re-burned; real `transcript_speedtest` re-merge byte-identical); live timings above are from the v3.0.0 run. v3.0.2 removed hardcoded local paths/Playwright fallback and added `setup_check.mjs` + portable docs (offline-verified only).
 
 ### 5. Post-run bookkeeping
 
 ```powershell
-node "C:\...\scripts\probe_states.cjs" "<workDir>" a4 a5 a6 a7
-node "C:\...\scripts\accounts.mjs" use "<email>" --credits-before 10000 --credits-after 2345 --part 0 --dir "<workDir>"
-node "C:\...\scripts\accounts.mjs" add "<email>" --state-tag a5 --credits 2345
+node "$SKILL/scripts/probe_states.cjs" "<workDir>" a4 a5 a6 a7
+node "$SKILL/scripts/accounts.mjs" use "<email>" --credits-before 10000 --credits-after 2345 --part 0 --dir "<workDir>"
+node "$SKILL/scripts/accounts.mjs" add "<email>" --state-tag a5 --credits 2345
 ```
 
 ## Validation checklist (proved in this run)
@@ -127,7 +129,9 @@ node "C:\...\scripts\accounts.mjs" add "<email>" --state-tag a5 --credits 2345
 - **Upload:** `filechooser` on `Upload` works; fallback is `input[type=file]` `setInputFiles`.
 - **BrowserOS vs Playwright:** BrowserOS neo is a single profile → rotates accounts sequentially;
   parallel speedrun needs N distinct saved `storageState` files and headless Chromium contexts
-  (Playwright from `C:\Users\<user>\Music\tott\node_modules\playwright`; set `PLAYWRIGHT_PATH` if elsewhere).
+  (Playwright resolved via `PLAYWRIGHT_PATH`, `require("playwright")`, or current project's
+  `node_modules` — see `scripts\playwright_resolve.cjs`; install with `npm i playwright` +
+  `npx playwright install chromium` if missing).
 - **Never log secrets:** verification URLs carry one-time `oobCode`/`apiKey`; log only `origin+pathname`.
   Clear clipboard after piping link; never print account passwords.
 - **Tail gap is normal:** 55:40 episode ends with music/credits → 50 s trailing silence; `silencedetect`

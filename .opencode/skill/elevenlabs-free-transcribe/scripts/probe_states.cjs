@@ -5,19 +5,12 @@
 //
 // Reads <dir>/_states/<tag>.json, opens speech-to-text headless, prints JSON
 // [{tag, url, credits, ms, snippet}] (credits as shown, e.g. "10,000").
-// Never prints passwords/cookies. Set PLAYWRIGHT_PATH if playwright is elsewhere.
+// Never prints passwords/cookies. Playwright resolution: PLAYWRIGHT_PATH env,
+// require("playwright"), or cwd node_modules (see playwright_resolve.cjs).
 
 const fs = require("node:fs");
 const path = require("node:path");
-
-function loadPlaywright() {
-  const candidates = [process.env.PLAYWRIGHT_PATH, "playwright", "C:/Users/<user>/Music/tott/node_modules/playwright"];
-  for (const c of candidates) {
-    if (!c) continue;
-    try { return require(c); } catch {}
-  }
-  throw new Error("playwright not found; set PLAYWRIGHT_PATH to the playwright package folder");
-}
+const { loadPlaywright } = require("./playwright_resolve.cjs");
 
 const [dirArg, ...tags] = process.argv.slice(2);
 if (!dirArg || !tags.length) {
