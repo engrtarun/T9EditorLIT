@@ -90,3 +90,7 @@ sarkari_open_contribute/drafts/
 
 # Scratch files dropped in the repo root while debugging; not app source.
 tmp_*.mjs
+
+# elevenlabs-free-transcribe release snapshots are kept byte-exact so each
+# tagged source tree matches its ZIP asset in the GitHub release.
+.opencode/skill/elevenlabs-free-transcribe/
