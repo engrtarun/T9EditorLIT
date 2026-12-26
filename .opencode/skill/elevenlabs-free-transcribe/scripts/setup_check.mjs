@@ -8,6 +8,8 @@
 // Checks: Node >= 22.5, built-in node:sqlite, ffmpeg, ffprobe, Playwright
 // package resolution + Chromium browser binary, and accounts.json state.
 // Exit code 0 only when all required runtime prerequisites pass.
+// If Playwright resolves only from the current project's node_modules, the report
+// notes that it works only from that folder (install inside $SKILL for portability).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -55,25 +57,43 @@ if (pw.mod) {
 }
 
 const acctPath = path.join(SKILL_DIR, "accounts.json");
+const dbPath = path.join(SKILL_DIR, "accounts.db");
 let registry = "absent — fresh machine; initialize with accounts.mjs set-shared-password <pw> or accounts.mjs add ...";
-if (fs.existsSync(acctPath)) {
+if (fs.existsSync(dbPath)) {
+  try {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const n = db.prepare("SELECT COUNT(*) AS n FROM accounts").get().n;
+      const meta = db.prepare("SELECT value FROM meta WHERE key = 'shared_password'").get();
+      registry = `present (db: ${n} account(s), shared_password_set=${!!(meta && meta.value)})`;
+    } finally { try { db.close(); } catch {} }
+  } catch (e) {
+    registry = "accounts.db present but unreadable: " + e.message;
+  }
+} else if (fs.existsSync(acctPath)) {
   try {
     const j = JSON.parse(fs.readFileSync(acctPath, "utf8").replace(/^\uFEFF/, ""));
-    registry = `present (${(j.accounts || []).length} account(s), shared_password_set=${!!j.shared_password})`;
+    registry = `present (json mirror: ${(j.accounts || []).length} account(s), shared_password_set=${!!j.shared_password})`;
   } catch (e) {
     registry = "invalid JSON: " + e.message;
   }
 }
 
+const pwNote = pw.mod
+  ? (pw.source === "playwright from cwd node_modules"
+    ? " — resolved via cwd node_modules (works only while cwd is this project; install in $SKILL or set PLAYWRIGHT_PATH for portability)"
+    : " — resolved via " + pw.source)
+  : " — install inside the skill folder (`cd \"$SKILL\"; npm i playwright; npx playwright install chromium`) or set PLAYWRIGHT_PATH (tried: " + pw.errors.join("; ") + ")";
 const lines = [
   `${nodeOk ? "OK  " : "FAIL"} node ${nodeVer}${nodeOk ? "" : " (need >= 22.5)"}`,
   `${sqliteOk ? "OK  " : "FAIL"} node:sqlite built-in`,
   `${ffmpeg.ok ? "OK  " : "FAIL"} ffmpeg${ffmpeg.ok ? " — " + ffmpeg.detail : " — " + ffmpeg.detail + " (install ffmpeg and add to PATH)"}`,
   `${ffprobe.ok ? "OK  " : "FAIL"} ffprobe${ffprobe.ok ? " — " + ffprobe.detail : " — " + ffprobe.detail + " (install ffprobe and add to PATH)"}`,
-  `${pw.mod ? "OK  " : "FAIL"} playwright package${pw.mod ? " — resolved via " + pw.source : " — install with `npm i playwright` or set PLAYWRIGHT_PATH (tried: " + pw.errors.join("; ") + ")"}`,
-  `${browserOk ? "OK  " : "FAIL"} chromium browser binary${browserOk ? "" : " — run `npx playwright install chromium`"}`,
+  `${pw.mod ? "OK  " : "FAIL"} playwright package${pwNote}`,
+  `${browserOk ? "OK  " : "FAIL"} chromium browser binary${browserOk ? "" : " — run `cd \"$SKILL\" && npx playwright install chromium` (or install where PLAYWRIGHT_PATH points)"}`,
   `INFO accounts registry: ${registry}`,
-  "INFO BrowserOS neo MCP + browseros-neo skill: required for agent-driven browser signup/rotation flows (not checked here)",
+  "INFO BrowserOS neo MCP + browseros-neo skill: optional; only needed for the agent-driven BrowserOS UI flow (v3 headless scripts + manual provisioning need no BrowserOS)",
 ];
 console.log(lines.join("\n"));
 

@@ -29,36 +29,39 @@ const { chromium } = loadPlaywright();
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--disable-blink-features=AutomationControlled"] });
-  const res = await Promise.all(tags.map(async (tag) => {
-    const t = Date.now();
-    let ctx = null;
-    try {
-      const statePath = path.join(STATES, tag + ".json");
-      if (!fs.existsSync(statePath)) return { tag, error: "state not found: " + statePath, ms: Date.now() - t };
-      ctx = await browser.newContext({
-        storageState: statePath,
-        locale: "en-US",
-        viewport: { width: 1440, height: 900 },
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      });
-      const page = await ctx.newPage();
-      await page.goto("https://elevenlabs.io/app/speech-to-text", { waitUntil: "domcontentloaded", timeout: 45000 });
-      await page.waitForTimeout(4500);
-      let body = "";
-      for (let i = 0; i < 10; i++) {
-        await page.waitForTimeout(1200);
-        body = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
-        if (/credits remaining/i.test(body)) break;
-        if (/\/app\/sign-in/.test(page.url()) && i >= 2) break;
+  try {
+    const res = await Promise.all(tags.map(async (tag) => {
+      const t = Date.now();
+      let ctx = null;
+      try {
+        const statePath = path.join(STATES, tag + ".json");
+        if (!fs.existsSync(statePath)) return { tag, error: "state not found: " + statePath, ms: Date.now() - t };
+        ctx = await browser.newContext({
+          storageState: statePath,
+          locale: "en-US",
+          viewport: { width: 1440, height: 900 },
+          userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        });
+        const page = await ctx.newPage();
+        await page.goto("https://elevenlabs.io/app/speech-to-text", { waitUntil: "domcontentloaded", timeout: 45000 });
+        await page.waitForTimeout(4500);
+        let body = "";
+        for (let i = 0; i < 10; i++) {
+          await page.waitForTimeout(1200);
+          body = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
+          if (/credits remaining/i.test(body)) break;
+          if (/\/app\/sign-in/.test(page.url()) && i >= 2) break;
+        }
+        const cm = body.match(/([\d,]+)\s+credits remaining/i);
+        return { tag, url: safeUrl(page.url()), credits: cm ? cm[1] : null, ms: Date.now() - t, snippet: body.slice(0, 160) };
+      } catch (e) {
+        return { tag, error: String(e).slice(0, 160), ms: Date.now() - t };
+      } finally {
+        if (ctx) await ctx.close().catch(() => {});
       }
-      const cm = body.match(/([\d,]+)\s+credits remaining/i);
-      return { tag, url: safeUrl(page.url()), credits: cm ? cm[1] : null, ms: Date.now() - t, snippet: body.slice(0, 160) };
-    } catch (e) {
-      return { tag, error: String(e).slice(0, 160), ms: Date.now() - t };
-    } finally {
-      if (ctx) await ctx.close().catch(() => {});
-    }
-  }));
-  console.log(JSON.stringify(res, null, 2));
-  await browser.close();
-})();
+    }));
+    console.log(JSON.stringify(res, null, 2));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+})().catch((e) => { console.error("probe_states: FATAL", String(e).slice(0, 300)); process.exit(1); });

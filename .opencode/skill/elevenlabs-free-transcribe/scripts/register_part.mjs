@@ -3,9 +3,9 @@
 // <transcriptDir>/parts/ and mark that part done in the manifest.
 //
 // Usage:
-//   node register_part.mjs "<transcriptDir>" --basename "<basename>" \
-//     --index 0 --lang hin \
-//     --json "<downloads>\<file>.json" --srt "<downloads>\<file>.srt" --vtt "<downloads>\<file>.vtt" \
+//   node register_part.mjs "<transcriptDir>" --basename "<basename>"
+//     --index 0 --lang hin
+//     --json "<downloads>/<file>.json" --srt "<downloads>/<file>.srt" --vtt "<downloads>/<file>.vtt"
 //     [--keep]   (copy instead of move)
 //
 // Destination names:

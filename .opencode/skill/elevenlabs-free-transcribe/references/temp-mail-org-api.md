@@ -1,8 +1,9 @@
 # temp-mail.org API (for ElevenLabs verification) — verified 2026-12-25
 
-Use this when provisioning fresh ElevenLabs accounts. **Call the API from inside a BrowserOS
-`page.evaluate` on the open `https://temp-mail.org/en/` tab** — direct Node/curl requests to
-`temp-mail.org`, `web2.temp-mail.org` or `papi2.temp-mail.org` get Cloudflare 403/429.
+Use this when provisioning fresh ElevenLabs accounts. **Mode A (BrowserOS agent): call the API from
+inside a BrowserOS `page.evaluate` on the open `https://temp-mail.org/en/` tab** — direct Node/curl
+requests to `temp-mail.org`, `web2.temp-mail.org` or `papi2.temp-mail.org` get Cloudflare 403/429.
+**No BrowserOS?** Use the same site manually in any browser (`references/manual-provisioning.md`).
 
 ## Create a mailbox (web2 API)
 
@@ -76,18 +77,26 @@ Copy link to clipboard via `navigator.clipboard.writeText(link)` (clipboard fall
 | 10minutemail.com | Cloudflare challenge |
 | temp-mail.org direct Node/curl | Cloudflare 403/429 (must use BrowserOS page context) |
 
-## Recommended provisioning sequence
+## Recommended provisioning sequence (Mode A BrowserOS; manual steps: `references/manual-provisioning.md`)
 
 1. BrowserOS tab already on `https://temp-mail.org/en/` → `p.evaluate` create mailbox, save
    `{mailbox, token}` in `sessionStorage`.
 2. BrowserOS ElevenLabs tab: `/sign-up` → reject cookies → fill email + shared password
-   (`accounts.json` `shared_password`, copy via clipboard, never print) → `Sign up` → wait
+   (registry `accounts.db`/`accounts.json`, copy via clipboard, never print) → `Sign up` → wait
    `Check your email`.
 3. temp-mail.org tab: poll `GET /messages` → newest subject `Verify your email for ElevenLabs` →
    `GET /messages/<id>` → extract link → copy to clipboard; clear clipboard after reading.
-4. Headless immediately:
-   `node scripts\pw_provision.cjs "<dir>" <tag> "<email>" verify "<link>"` → saves
-   `<dir>/_states/<tag>.json`, prints credits (if `not found`, re-probe with `probe_states.cjs`;
-   fresh account showed 10,000).
-5. `node scripts\accounts.mjs add "<email>" --state-tag <tag> --domain <domain> --credits 10000 --note "..."`
+4. Headless immediately (prefer stdin so the link is not in argv/shell history):
+   `Get-Clipboard -Raw | node "$SKILL/scripts/pw_provision.cjs" "<dir>" <tag> "<email>" verify --link-stdin`
+   (or `--link-file` / argument) → saves `<dir>/_states/<tag>.json`, prints `RESULT` with credits
+   (if `credits:null` / `needs_probe:true`, re-probe with `probe_states.cjs`; fresh account showed
+   10,000).
+5. `node "$SKILL/scripts/accounts.mjs" add "<email>" --state-tag <tag> --domain <domain> --credits 10000 --note "..."`
    (SQLite canonical `accounts.db` + `accounts.json` mirror).
+
+## Manual / any-browser alternative
+
+No BrowserOS MCP? Open `https://temp-mail.org/en/` in any browser (or use your own inbox), sign up at
+`https://elevenlabs.io/sign-up` with the registry password, right-click the **Verify email** link in
+the mail → **Copy link address** (do not click it), then run the same headless `verify --link-stdin`
+command. Full steps and clipboard commands for Windows/macOS/Linux: `references/manual-provisioning.md`.

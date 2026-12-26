@@ -24,7 +24,7 @@ Set `$SKILL` to this skill folder (see `SKILL.md` → Requirements & portable se
 
 ### 0. Prep audio (fresh, once)
 
-```powershell
+```sh
 node "$SKILL/scripts/prep_audio.mjs" "<video>"
 ```
 
@@ -39,13 +39,23 @@ manifest, not because of Scribe. If audio must be regenerated, re-transcribe; do
 - Create temp-mail inbox via temp-mail.org web2 API in a BrowserOS page tab (Node/curl direct gets
   Cloudflare 403/429) — see `references/temp-mail-org-api.md`. Known-good domains include
   `nspremium.com`, `beykoo.com`, `obcma.com`, `getslabel.com`, `acebote.com`, `miaak.com`.
-- Sign up in BrowserOS (`/sign-up`, shared password from `accounts.json`), read the
-  `Verify your email for ElevenLabs` mail via web2 API `GET /messages/<id>` → `bodyHtml` →
-  extract link (replace `&amp;`, strip `=\r?\n` soft breaks) → `navigator.clipboard.writeText(link)`.
-- Immediately run headless verify (link can expire/be single-use):
+  **No BrowserOS?** Do the same steps manually in any browser — `references/manual-provisioning.md`.
+- Sign up in the browser (`/sign-up`, shared password from the registry `accounts.db`/`accounts.json`),
+  read the `Verify your email for ElevenLabs` mail via web2 API `GET /messages/<id>` → `bodyHtml` →
+  extract link (replace `&amp;`, strip `=\r?\n` soft breaks) → copy to clipboard (or right-click the
+  link in the inbox and **Copy link address** without clicking it).
+- Immediately run headless verify (link can expire/be single-use). Pipe the link on stdin so it
+  never enters shell history/argv:
 
 ```powershell
-node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify "<link>"
+# PowerShell (Windows)
+Get-Clipboard -Raw | node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify --link-stdin
+Set-Clipboard -Value ""
+```
+
+```sh
+# macOS / Linux: pbpaste | ...  or  wl-paste --no-newline | ...  or  xclip -selection clipboard -o | ...
+# Alternative: node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify --link-file "<tmpfile>" (delete tmpfile after)
 ```
 
 - Record the account in SQLite: `node "$SKILL/scripts/accounts.mjs" add <email> --state-tag <tag> --domain <domain> --note "..."`.
@@ -53,7 +63,7 @@ node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify "<link
 
 ### 2. Jobs file
 
-`<workDir>\_speedrun_jobs.json`:
+`<workDir>/_speedrun_jobs.json`:
 
 ```json
 [
@@ -64,37 +74,43 @@ node "$SKILL/scripts/pw_provision.cjs" "<workDir>" <tag> "<email>" verify "<link
 ]
 ```
 
-States default to `<workDir>\_states\<tag>.json`; optional `"state"` per job overrides.
+States default to `<workDir>/_states/<tag>.json`; optional `"state"` per job overrides.
 
 ### 3. Timed parallel run
 
-```powershell
-node "$SKILL/scripts/pw_speedrun.cjs" --dir "<workDir>" --base "<basename>"
+```sh
+node "$SKILL/scripts/pw_speedrun.cjs" --dir "<workDir>" --base "<basename>" [--concurrency 4]
 ```
 
-- Runs all jobs in parallel (distinct auth states, one Chromium context each, headless).
-- Writes `<workDir>\_raw_exports\<tag>.{json,srt,vtt}` and `speedtest_result.json`.
+- Runs jobs with bounded concurrency (default 4; distinct auth states, one Chromium context each,
+  headless). For each job, stale `<rawDir>/<tag>.{json,srt,vtt}` are deleted before work starts so a
+  failed job can never leave old files behind for `register_part.mjs`.
+- Writes `<workDir>/_raw_exports/<tag>.{json,srt,vtt}` and atomic `speedtest_result.json` (includes
+  detected `lang` per job).
+- Exit code **0 only if every job transcribed, exported and validated**; any failure prints
+  `FAILED_COUNT`/`FAILED_TAGS` and exits 1 (the result JSON is still written with per-job errors and
+  any `href` for export recovery). A 96 s subtitle-generation timeout fails that job.
 - If a job logged a transcribe `href` but export failed:
 
-```powershell
+```sh
 node "$SKILL/scripts/pw_export_only.cjs" --dir "<workDir>" --tag "<tag>" --href "/app/speech-to-text/editor/<id>"
 ```
 
 ### 4. Register + merge
 
-```powershell
-node "$SKILL/scripts/register_part.mjs" "<workDir>" --basename "<base>" --index 0 --lang hin --json "<raw>\a5.json" --srt "<raw>\a5.srt" --vtt "<raw>\a5.vtt"
+```sh
+node "$SKILL/scripts/register_part.mjs" "<workDir>" --basename "<base>" --index 0 --lang hin --json "<raw>/a5.json" --srt "<raw>/a5.srt" --vtt "<raw>/a5.vtt"
 # ... index 1..3 for each part ...
 node "$SKILL/scripts/merge_transcripts.mjs" "<workDir>" --basename "<base>"
 ```
 
 - `register_part.mjs` serializes manifest read-modify-write with a lock file and writes atomically; it validates the raw exports before marking a part done.
 - `merge_transcripts.mjs` rejects non-contiguous/overlapping manifest bounds, malformed JSON/SRT/VTT, segments/cues outside part bounds, and SRT≠VTT cue counts; writes finals atomically. Mixed language codes warn (first code used).
-- v3.0.1 hardening was offline-verified (no credits re-burned; real `transcript_speedtest` re-merge byte-identical); live timings above are from the v3.0.0 run. v3.0.2 removed hardcoded local paths/Playwright fallback and added `setup_check.mjs` + portable docs (offline-verified only).
+- v3.0.1 hardening was offline-verified (no credits re-burned; real `transcript_speedtest` re-merge byte-identical); live timings above are from the v3.0.0 run. v3.0.2 removed hardcoded local paths/Playwright fallback and added `setup_check.mjs` + portable docs. v3.0.3 adds portable/any-browser provisioning (`references/manual-provisioning.md`), `--link-stdin`, runner exit codes/stale cleanup/atomic results/`--concurrency`, Chromium-binary checks, and a live smoke test.
 
 ### 5. Post-run bookkeeping
 
-```powershell
+```sh
 node "$SKILL/scripts/probe_states.cjs" "<workDir>" a4 a5 a6 a7
 node "$SKILL/scripts/accounts.mjs" use "<email>" --credits-before 10000 --credits-after 2345 --part 0 --dir "<workDir>"
 node "$SKILL/scripts/accounts.mjs" add "<email>" --state-tag a5 --credits 2345
@@ -129,9 +145,10 @@ node "$SKILL/scripts/accounts.mjs" add "<email>" --state-tag a5 --credits 2345
 - **Upload:** `filechooser` on `Upload` works; fallback is `input[type=file]` `setInputFiles`.
 - **BrowserOS vs Playwright:** BrowserOS neo is a single profile → rotates accounts sequentially;
   parallel speedrun needs N distinct saved `storageState` files and headless Chromium contexts
-  (Playwright resolved via `PLAYWRIGHT_PATH`, `require("playwright")`, or current project's
-  `node_modules` — see `scripts\playwright_resolve.cjs`; install with `npm i playwright` +
-  `npx playwright install chromium` if missing).
+  (Playwright resolved via `PLAYWRIGHT_PATH`, `require("playwright")` from skill-local
+  `node_modules`, or current project's `node_modules` — see `scripts/playwright_resolve.cjs`;
+  install inside the skill with `cd "$SKILL" && npm i playwright && npx playwright install chromium`
+  if missing). BrowserOS is not required at all for the headless speedrun or manual provisioning.
 - **Never log secrets:** verification URLs carry one-time `oobCode`/`apiKey`; log only `origin+pathname`.
   Clear clipboard after piping link; never print account passwords.
 - **Tail gap is normal:** 55:40 episode ends with music/credits → 50 s trailing silence; `silencedetect`

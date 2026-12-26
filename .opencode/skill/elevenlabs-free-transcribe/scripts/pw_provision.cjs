@@ -4,10 +4,13 @@
 // Usage:
 //   node pw_provision.cjs <dir> <tag> <email> login
 //   node pw_provision.cjs <dir> <tag> <email> verify <verifyLink>
+//   node pw_provision.cjs <dir> <tag> <email> verify --link-stdin      (pipe link on stdin; no shell history)
+//   node pw_provision.cjs <dir> <tag> <email> verify --link-file <path>
 //   node pw_provision.cjs <dir> <tag> <email> finish
 //
 // <dir>  work folder; profiles go to <dir>/_profiles/<tag>, saved auth state to <dir>/_states/<tag>.json
-// Password is read from this skill's accounts.json (account entry, else shared_password); never printed.
+// Password is read from this skill's accounts.db (canonical SQLite), falling back to accounts.json
+// (account entry, else shared_password); never printed.
 // Playwright resolution: PLAYWRIGHT_PATH env, require("playwright") (skill-local node_modules),
 // or cwd node_modules (see playwright_resolve.cjs).
 
@@ -15,9 +18,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { loadPlaywright } = require("./playwright_resolve.cjs");
 
-const [dirArg, tag, email, phase, link] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const [dirArg, tag, email, phase] = argv;
+let link = argv[4];
 if (!dirArg || !tag || !email || !phase) {
-  console.error("usage: node pw_provision.cjs <dir> <tag> <email> <login|verify <link>|finish>");
+  console.error("usage: node pw_provision.cjs <dir> <tag> <email> <login|verify <link>|--link-stdin|--link-file <path>|finish>");
   process.exit(1);
 }
 if (!["login", "verify", "finish"].includes(phase)) {
@@ -29,14 +34,27 @@ if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,40}$/.test(tag)) {
   process.exit(1);
 }
 if (phase === "verify") {
+  if (link === "--link-stdin") {
+    if (process.stdin.isTTY) {
+      console.error("pw_provision: --link-stdin expects the verification link piped on stdin");
+      process.exit(1);
+    }
+    link = fs.readFileSync(0, "utf8").trim();
+  } else if (link === "--link-file") {
+    const linkFile = argv[5];
+    if (!linkFile) { console.error("pw_provision: --link-file needs a path"); process.exit(1); }
+    try { link = fs.readFileSync(linkFile, "utf8").trim(); }
+    catch (e) { console.error("pw_provision: cannot read link file: " + e.message); process.exit(1); }
+  }
   if (!link) { console.error("pw_provision: verify needs the emailed verification link"); process.exit(1); }
   if (!/^https:\/\/(?:[a-z0-9-]+\.)*elevenlabs\.io\//i.test(link)) {
     console.error("pw_provision: verify link must be an https://*.elevenlabs.io/ URL");
     process.exit(1);
   }
 }
+let PASSWORD = "";
 function redactText(s) {
-  return String(s ?? "")
+  let out = String(s ?? "")
     .replace(/https?:\/\/[^\s"'<>]+/gi, (m) => {
       if (!/(?:oobcode|apikey|token|access_token|id_token|verifyemail|\/app\/action)/i.test(m)) return m;
       try {
@@ -48,6 +66,8 @@ function redactText(s) {
     })
     .replace(/((?:oobCode|apiKey|token|code|access_token|id_token)=)[^&\s"'<>]+/gi, "$1[REDACTED]")
     .replace(/((?:oobCode|apiKey|token|code|access_token|id_token)%3D)[^&\s"'<>]*/gi, "$1[REDACTED]");
+  if (PASSWORD && PASSWORD.length >= 3) out = out.split(PASSWORD).join("[REDACTED]");
+  return out;
 }
 function safeUrl(u) {
   try { const x = new URL(u); return x.origin + x.pathname; } catch { return redactText(u).slice(0, 200); }
@@ -56,24 +76,64 @@ function safeResult(r) {
   if (!r) return r;
   return { ...r, url: r.url ? safeUrl(r.url) : undefined };
 }
+function atomicWriteJson(file, obj) {
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  const text = JSON.stringify(obj, null, 2) + "\n";
+  fs.writeFileSync(tmp, text, "utf8");
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    try {
+      fs.rmSync(file, { force: true });
+      fs.renameSync(tmp, file);
+    } catch {
+      fs.writeFileSync(file, text, "utf8");
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+    }
+  }
+}
 const DIR = path.resolve(dirArg);
 const PROF = path.join(DIR, "_profiles", tag);
 const STATES = path.join(DIR, "_states");
 const SKILL_DIR = path.join(__dirname, "..");
-const accountsPath = path.join(SKILL_DIR, "accounts.json");
-let accounts = {};
-if (fs.existsSync(accountsPath)) {
-  try {
-    accounts = JSON.parse(fs.readFileSync(accountsPath, "utf8").replace(/^\uFEFF/, ""));
-  } catch (e) {
-    console.error("pw_provision: accounts.json is not valid JSON: " + e.message);
-    process.exit(1);
+const PROFILE_NAME = (process.env.ELEVENLABS_PROFILE_NAME || "Tott").trim().slice(0, 40) || "Tott";
+function loadAccounts() {
+  const dbPath = path.join(SKILL_DIR, "accounts.db");
+  const jsonPath = path.join(SKILL_DIR, "accounts.json");
+  let dbPassword = null, dbShared = null;
+  if (fs.existsSync(dbPath)) {
+    try {
+      const { DatabaseSync } = require("node:sqlite");
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const row = db.prepare("SELECT password FROM accounts WHERE email = ?").get(email);
+        if (row && row.password) dbPassword = row.password;
+        const meta = db.prepare("SELECT value FROM meta WHERE key = 'shared_password'").get();
+        if (meta && meta.value) dbShared = meta.value;
+      } finally {
+        try { db.close(); } catch {}
+      }
+    } catch {
+      // fall back to accounts.json below
+    }
   }
+  if (dbPassword) return dbPassword;
+  let json = {};
+  if (fs.existsSync(jsonPath)) {
+    try {
+      json = JSON.parse(fs.readFileSync(jsonPath, "utf8").replace(/^\uFEFF/, ""));
+    } catch (e) {
+      if (dbShared) return dbShared;
+      console.error("pw_provision: accounts.json is not valid JSON: " + e.message);
+      process.exit(1);
+    }
+  }
+  const accountRow = (json.accounts || []).find((a) => a.email === email);
+  return dbShared || (accountRow && accountRow.password) || json.shared_password || null;
 }
-const accountRow = (accounts.accounts || []).find((a) => a.email === email);
-const PASSWORD = (accountRow && accountRow.password) || accounts.shared_password;
+PASSWORD = loadAccounts();
 if (!PASSWORD) {
-  console.error("pw_provision: no password for " + email + " and no shared_password in accounts.json — run: node scripts/accounts.mjs set-shared-password <pw> (or accounts.mjs add <email> --password <pw>)");
+  console.error("pw_provision: no password for " + email + " and no shared_password in accounts.db/accounts.json — run: node scripts/accounts.mjs set-shared-password <pw> (or accounts.mjs add <email> --password <pw>)");
   process.exit(1);
 }
 fs.mkdirSync(PROF, { recursive: true });
@@ -143,7 +203,7 @@ async function onboard(page) {
     const nameBox = page.getByRole("textbox", { name: /What's your name/i }).first();
     if (await nameBox.isVisible({ timeout: 300 }).catch(() => false)) {
       await nameBox.click().catch(() => {});
-      await nameBox.fill("Tott").catch(() => {});
+      await nameBox.fill(PROFILE_NAME).catch(() => {});
       await page.waitForTimeout(200);
       const cb = page.getByRole("checkbox").first();
       if (await cb.isVisible().catch(() => false)) await cb.check().catch(() => cb.click().catch(() => {}));
@@ -204,9 +264,11 @@ async function finalize(ctx, page) {
   if (/\/app\/sign-in/.test(page.url())) throw new Error("not authenticated (redirected to sign-in)");
   const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const cm = body.match(/([\d,]+)\s+credits remaining/i);
-  await ctx.storageState({ path: path.join(STATES, tag + ".json") });
+  const state = await ctx.storageState();
+  atomicWriteJson(path.join(STATES, tag + ".json"), state);
+  if (!cm) log("WARN credits remaining not found; state saved — confirm with probe_states.cjs");
   log("DONE credits=" + (cm ? cm[1] : "not found"), "url=" + safeUrl(page.url()), "total=" + ((Date.now() - T0) / 1000).toFixed(1) + "s");
-  console.log("RESULT " + JSON.stringify({ ok: true, tag, email, phase, credits: cm ? cm[1] : null }));
+  console.log("RESULT " + JSON.stringify({ ok: true, tag, email, phase, credits: cm ? cm[1] : null, credits_found: !!cm, needs_probe: !cm }));
 }
 
 (async () => {

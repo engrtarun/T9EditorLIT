@@ -26,14 +26,22 @@ const path = require("node:path");
 const { loadPlaywright } = require("./playwright_resolve.cjs");
 
 function parseArgs(argv) {
-  const a = { dir: null, base: null, jobs: null, raw: null };
+  const a = { dir: null, base: null, jobs: null, raw: null, concurrency: 4 };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === "--dir") a.dir = argv[++i];
     else if (argv[i] === "--base") a.base = argv[++i];
     else if (argv[i] === "--jobs") a.jobs = argv[++i];
     else if (argv[i] === "--raw") a.raw = argv[++i];
+    else if (argv[i] === "--concurrency") {
+      const v = Number(argv[++i]);
+      if (!Number.isInteger(v) || v < 1) {
+        console.error("pw_speedrun: --concurrency must be an integer >= 1");
+        process.exit(1);
+      }
+      a.concurrency = v;
+    }
     else if (argv[i] === "--help" || argv[i] === "-h") {
-      console.log("usage: node pw_speedrun.cjs --dir <transcriptDir> --base <basename> [--jobs <jobs.json>] [--raw <rawDir>]");
+      console.log("usage: node pw_speedrun.cjs --dir <transcriptDir> --base <basename> [--jobs <jobs.json>] [--raw <rawDir>] [--concurrency <N>]");
       process.exit(0);
     } else {
       console.error("pw_speedrun: unexpected argument: " + argv[i]);
@@ -41,7 +49,7 @@ function parseArgs(argv) {
     }
   }
   if (!a.dir || !a.base) {
-    console.error("usage: node pw_speedrun.cjs --dir <transcriptDir> --base <basename> [--jobs <jobs.json>] [--raw <rawDir>]");
+    console.error("usage: node pw_speedrun.cjs --dir <transcriptDir> --base <basename> [--jobs <jobs.json>] [--raw <rawDir>] [--concurrency <N>]");
     process.exit(1);
   }
   return a;
@@ -54,6 +62,35 @@ function fail(msg) {
 function normPath(p) {
   const r = path.resolve(p);
   return process.platform === "win32" ? r.toLowerCase() : r;
+}
+function atomicWriteJson(file, obj) {
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  const text = JSON.stringify(obj, null, 2) + "\n";
+  fs.writeFileSync(tmp, text, "utf8");
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    try {
+      fs.rmSync(file, { force: true });
+      fs.renameSync(tmp, file);
+    } catch {
+      fs.writeFileSync(file, text, "utf8");
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+    }
+  }
+}
+async function runPool(items, limit, worker) {
+  const out = new Array(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const idx = next++;
+      if (idx >= items.length) return;
+      out[idx] = await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+  return out;
 }
 function validateExportFile(kind, file) {
   const size = fs.statSync(file).size;
@@ -145,14 +182,29 @@ const elapsed = () => ((Date.now() - T0) / 1000).toFixed(1);
 function log(tag, ...a) { console.log(`[${elapsed()}s][${tag}]`, ...a); }
 
 async function closeLowCredits(page) {
+  let closed = false;
   try {
-    const dlg = page.getByRole("dialog").filter({ hasText: /low on credits/i }).first();
-    if (await dlg.isVisible({ timeout: 300 }).catch(() => false)) {
-      const btn = dlg.getByRole("button", { name: /^Close$/i }).first();
-      if (await btn.count()) { await btn.click({ timeout: 1500 }).catch(() => {}); return true; }
+    const dialogs = page.locator('[role="dialog"]');
+    const n = await dialogs.count().catch(() => 0);
+    for (let i = 0; i < n; i++) {
+      const dlg = dialogs.nth(i);
+      if (!(await dlg.isVisible().catch(() => false))) continue;
+      const text = await dlg.innerText().catch(() => "");
+      // Matches both the completion dialog ("You're low on credits...") and the recurring
+      // low-balance reminder shown on page load ("Only N% of your monthly credits remaining...").
+      if (!/low on credits|credits remaining|upgrade to unlock|remind me later|only \d+% of your monthly credits/i.test(text)) continue;
+      for (const nm of [/^Remind Me Later$/i, /^Close$/i, /^Dismiss$/i]) {
+        const btn = dlg.getByRole("button", { name: nm }).first();
+        if (await btn.isVisible().catch(() => false)) {
+          await btn.click({ timeout: 1500 }).catch(() => {});
+          await sleep(250);
+          closed = true;
+          break;
+        }
+      }
     }
   } catch {}
-  return false;
+  return closed;
 }
 async function rejectCookies(page) {
   try {
@@ -171,7 +223,16 @@ async function transcribe(page, job) {
   await closeLowCredits(page);
 
   const uploadBtn = page.getByRole("button", { name: "Upload", exact: true }).first();
-  await uploadBtn.waitFor({ state: "visible", timeout: 30000 });
+  let uploadReady = false;
+  for (let i = 0; i < 60; i++) {
+    await closeLowCredits(page);
+    if (await uploadBtn.isVisible().catch(() => false)) { uploadReady = true; break; }
+    await sleep(500);
+  }
+  if (!uploadReady) {
+    await page.screenshot({ path: path.join(RAW, job.tag + "_page_not_ready.png") }).catch(() => {});
+    throw new Error("Upload button not visible after 30s (login/state issue or blocking dialog); url=" + page.url().replace(/\?.*$/, ""));
+  }
   await closeLowCredits(page);
   const pageReadyMs = Date.now() - t;
 
@@ -224,6 +285,9 @@ async function transcribe(page, job) {
     throw new Error("Transcribe button not enabled; body=" + bodyUpload.slice(0, 250));
   }
   const upMs = Date.now() - t;
+  // Re-scrape links right before Transcribe click: the recents table can finish hydrating after upload.
+  const existingNow = await page.evaluate(() => [...document.querySelectorAll('a[href*="/speech-to-text/editor/"]')].map((a) => a.getAttribute("href")));
+  const knownExisting = new Set([...existing, ...existingNow]);
   const clickAt = Date.now();
   await transBtn.click();
   await page.waitForTimeout(700);
@@ -273,16 +337,16 @@ async function transcribe(page, job) {
   let newHref = null;
   if (/\/speech-to-text\/editor\//.test(page.url())) {
     const p = new URL(page.url()).pathname;
-    if (!existing.includes(p)) newHref = p;
+    if (!knownExisting.has(p)) newHref = p;
   }
   for (let i = 0; i < 20 && !newHref; i++) {
     const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/speech-to-text/editor/"]')].map(a => a.getAttribute("href")));
-    newHref = hrefs.find(h => !existing.includes(h)) || null;
+    newHref = hrefs.find(h => !knownExisting.has(h)) || null;
     if (!newHref) { await sleep(600); await closeLowCredits(page); }
   }
   if (!newHref) {
     const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/speech-to-text/editor/"]')].map(a => a.getAttribute("href")));
-    newHref = hrefs.find(h => !existing.includes(h)) || null;
+    newHref = hrefs.find(h => !knownExisting.has(h)) || null;
   }
   if (!newHref) throw new Error("no new editor link found after completion (pre-existing links are not reused)");
   if (!/^\/app\/speech-to-text\/editor\/[A-Za-z0-9_-]+$/.test(newHref)) throw new Error("unexpected editor href format: " + newHref);
@@ -376,7 +440,7 @@ async function exportAll(page, job) {
     log(job.tag, "subtitles generated?", genDone, "in", (timings.subsGenMs / 1000).toFixed(1) + "s");
     if (!genDone) {
       await page.screenshot({ path: path.join(RAW, job.tag + "_gen_subtitles.png") }).catch(() => {});
-      await page.keyboard.press("Escape").catch(() => {});
+      throw new Error("subtitle generation timeout after 96s; recover export later with pw_export_only.cjs");
     }
   } else {
     timings.subsGenMs = 0;
@@ -455,63 +519,81 @@ async function exportAll(page, job) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--disable-blink-features=AutomationControlled"] });
-  const results = await Promise.allSettled(jobs.map(async (job) => {
-    const r = { tag: job.tag, email: job.email, part: job.part, stages: {}, error: null };
-    let ctx = null;
-    let page = null;
-    try {
-      ctx = await browser.newContext({
-        storageState: job.statePath,
-        locale: "en-US",
-        viewport: { width: 1440, height: 900 },
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        acceptDownloads: true,
-      });
-      page = await ctx.newPage();
-      page.setDefaultTimeout(15000);
-      const tr = await transcribe(page, job);
-      job.href = tr.href;
-      r.stages.transcribeSec = tr.transcribeSec;
-      r.stages.uploadMs = tr.uploadMs;
-      r.stages.pageReadyMs = tr.pageReadyMs;
-      r.stages.linkWaitMs = tr.linkWaitMs;
-      r.stages.href = tr.href;
-      r.stages.creditsBefore = tr.creditsBefore;
-      r.stages.reason = tr.reason;
-      const ex = await exportAll(page, job);
-      r.stages.exportSec = ex.exportSec;
-      r.stages.exportTimings = ex.timings;
-      r.files = { json: ex.jsonPath, srt: ex.srtPath, vtt: ex.vttPath };
-      r.names = { json: ex.jsonName, srt: ex.srtName, vtt: ex.vttName };
-    } catch (e) {
-      r.error = String(e && e.stack ? e.stack : e).slice(0, 900);
-      try { if (page) await page.screenshot({ path: path.join(RAW, job.tag + "_error.png") }); } catch {}
-      log(job.tag, "FAILED:", r.error.split("\n")[0]);
-      if (job.href) {
-        log(job.tag, "transcribe done; recover export with: node pw_export_only.cjs --dir \"" + DIR + "\" --tag " + job.tag + " --href " + job.href);
+  const shutdown = async () => {
+    await browser.close().catch(() => {});
+    process.exit(130);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+  let results;
+  try {
+    results = await runPool(jobs, args.concurrency, async (job) => {
+      const r = { tag: job.tag, email: job.email, part: job.part, stages: {}, files: null, names: null, lang: null, error: null };
+      let ctx = null;
+      let page = null;
+      // Drop stale exports for this tag so a failed job cannot leave old raw files for register_part.
+      for (const ext of [".json", ".srt", ".vtt"]) {
+        try { fs.rmSync(path.join(RAW, job.tag + ext), { force: true }); } catch {}
       }
-    } finally {
-      if (ctx) await ctx.close().catch(() => {});
-    }
-    r.finishedAt = new Date().toISOString();
-    r.totalSec = (Date.now() - T0) / 1000;
-    log(job.tag, "finished; total", r.totalSec.toFixed(1) + "s", r.error ? "ERROR" : "OK");
-    return r;
-  }));
-  await browser.close();
-  const results = resultsSettled.map((x, i) => (x.status === "fulfilled" ? x.value : { tag: jobs[i] && jobs[i].tag, error: String(x.reason) }));
+      try {
+        ctx = await browser.newContext({
+          storageState: job.statePath,
+          locale: "en-US",
+          viewport: { width: 1440, height: 900 },
+          userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          acceptDownloads: true,
+        });
+        page = await ctx.newPage();
+        page.setDefaultTimeout(15000);
+        const tr = await transcribe(page, job);
+        job.href = tr.href;
+        r.stages.transcribeSec = tr.transcribeSec;
+        r.stages.uploadMs = tr.uploadMs;
+        r.stages.pageReadyMs = tr.pageReadyMs;
+        r.stages.linkWaitMs = tr.linkWaitMs;
+        r.stages.href = tr.href;
+        r.stages.creditsBefore = tr.creditsBefore;
+        r.stages.reason = tr.reason;
+        const ex = await exportAll(page, job);
+        r.stages.exportSec = ex.exportSec;
+        r.stages.exportTimings = ex.timings;
+        r.files = { json: ex.jsonPath, srt: ex.srtPath, vtt: ex.vttPath };
+        r.names = { json: ex.jsonName, srt: ex.srtName, vtt: ex.vttName };
+        try {
+          const parsed = JSON.parse(fs.readFileSync(ex.jsonPath, "utf8").replace(/^\uFEFF/, ""));
+          r.lang = parsed.language_code || null;
+        } catch {}
+      } catch (e) {
+        r.error = String(e && e.stack ? e.stack : e).slice(0, 900);
+        try { if (page) await page.screenshot({ path: path.join(RAW, job.tag + "_error.png") }); } catch {}
+        log(job.tag, "FAILED:", r.error.split("\n")[0]);
+        if (job.href) {
+          log(job.tag, "transcribe done; recover export with: node \"$SKILL/scripts/pw_export_only.cjs\" --dir \"" + DIR + "\" --tag " + job.tag + " --href " + job.href);
+        }
+      } finally {
+        if (ctx) await ctx.close().catch(() => {});
+      }
+      r.finishedAt = new Date().toISOString();
+      r.totalSec = (Date.now() - T0) / 1000;
+      log(job.tag, "finished; total", r.totalSec.toFixed(1) + "s", r.error ? "ERROR" : "OK");
+      return r;
+    });
+  } finally {
+    await browser.close().catch(() => {});
+  }
   const failed = results.filter((r) => !r || r.error || !r.files || !r.files.json || !r.files.srt || !r.files.vtt);
   const out = {
     startedAt: new Date(T0).toISOString(),
     finishedAt: new Date().toISOString(),
     wallSec: (Date.now() - T0) / 1000,
     ok: failed.length === 0,
+    succeeded: results.length - failed.length,
     failedCount: failed.length,
     note: "Timed run from pre-provisioned authenticated states; no login inside timed window.",
     results,
   };
-  fs.writeFileSync(path.join(RAW, "speedtest_result.json"), JSON.stringify(out, null, 2));
-  console.log("SUMMARY", JSON.stringify(out.results.map((r) => ({ tag: r.tag, transcribeSec: r.stages && r.stages.transcribeSec, uploadMs: r.stages && r.stages.uploadMs, exportSec: r.stages && r.stages.exportSec, totalSec: r.totalSec, error: r.error && r.error.split("\n")[0].slice(0, 160) }))));
+  atomicWriteJson(path.join(RAW, "speedtest_result.json"), out);
+  console.log("SUMMARY", JSON.stringify(out.results.map((r) => ({ tag: r.tag, part: r.part, lang: r.lang || null, transcribeSec: r.stages && r.stages.transcribeSec, uploadMs: r.stages && r.stages.uploadMs, exportSec: r.stages && r.stages.exportSec, totalSec: r.totalSec, error: r.error && r.error.split("\n")[0].slice(0, 160) }))));
   console.log("FAILED_COUNT", failed.length);
   if (failed.length) {
     console.log("FAILED_TAGS", failed.map((r) => (r && r.tag) || "unknown").join(","));

@@ -1,0 +1,17 @@
+# Personal account registry — NEVER commit or share (contains emails/passwords)
+accounts.db
+accounts.db-*
+accounts.json
+accounts.txt
+
+# Runtime work dirs (states, browser profiles, raw exports, jobs)
+_states/
+_profiles/
+_raw_exports/
+_speedrun_jobs.json
+_speedtest_work/
+
+# Local dependencies / temp files
+node_modules/
+*.tmp-*
+*.lock

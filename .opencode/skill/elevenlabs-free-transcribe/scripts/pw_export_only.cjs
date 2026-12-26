@@ -89,13 +89,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (await rej.isVisible({ timeout: 400 }).catch(() => false)) await rej.click().catch(() => {});
   }
   async function closeLowCredits() {
-    const dlg = page.getByRole("dialog").filter({ hasText: /low on credits/i }).first();
-    if (await dlg.isVisible({ timeout: 300 }).catch(() => false)) {
-      const btn = dlg.getByRole("button", { name: /^Close$/i }).first();
-      if (await btn.count()) await btn.click({ timeout: 1500 }).catch(() => {});
-      return true;
+    let closed = false;
+    const dialogs = page.locator('[role="dialog"]');
+    const n = await dialogs.count().catch(() => 0);
+    for (let i = 0; i < n; i++) {
+      const dlg = dialogs.nth(i);
+      if (!(await dlg.isVisible().catch(() => false))) continue;
+      const text = await dlg.innerText().catch(() => "");
+      if (!/low on credits|credits remaining|upgrade to unlock|remind me later|only \d+% of your monthly credits/i.test(text)) continue;
+      for (const nm of [/^Remind Me Later$/i, /^Close$/i, /^Dismiss$/i]) {
+        const btn = dlg.getByRole("button", { name: nm }).first();
+        if (await btn.isVisible().catch(() => false)) {
+          await btn.click({ timeout: 1500 }).catch(() => {});
+          await sleep(250);
+          closed = true;
+          break;
+        }
+      }
     }
-    return false;
+    return closed;
   }
   async function menuOpen() {
     return await page.getByRole("menuitem", { name: /^JSON$/i }).first().isVisible().catch(() => false);
@@ -169,10 +181,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const genBtn = page.getByRole("button", { name: /^Generate$/i }).first();
     if (await genBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await genBtn.click();
+      let genDone = false;
       for (let i = 0; i < 240; i++) {
         await sleep(400);
-        if (!(await genBtn.isVisible().catch(() => false))) break;
+        if (!(await genBtn.isVisible().catch(() => false))) { genDone = true; break; }
       }
+      if (!genDone) throw new Error("subtitle generation timeout after 96s");
       log("subtitles generated in", ((Date.now() - t) / 1000).toFixed(1) + "s");
     } else {
       log("no Generate button (subtitles may already exist)");
