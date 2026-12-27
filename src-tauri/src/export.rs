@@ -564,6 +564,11 @@ pub fn snap_pieces_to_frames(pieces: &mut [Piece], fps: f64, source_secs: f64) {
         // timeline is shortened to its last whole frame instead.
         if source_secs > 0.0 && piece.start + frames / fps > source_secs + SNAP_EPS {
             frames = ((source_secs - piece.start) * fps).floor().max(1.0);
+            // The one-frame floor can still overshoot the last frame boundary;
+            // pull the piece back so that frame fits inside the source.
+            if piece.start + frames / fps > source_secs + SNAP_EPS {
+                piece.start = (source_secs - frames / fps).max(0.0);
+            }
         }
         piece.duration_secs = frames / fps;
         piece.end = piece.start + piece.duration_secs;
