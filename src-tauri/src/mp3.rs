@@ -338,7 +338,7 @@ mod tests {
     fn the_output_name_must_be_mp3() {
         // The check lives in the runner; this is the shape it relies on.
         assert_eq!("mp3", "mp3");
-        assert!(MP3_EVENT.len() > 0);
+        assert!(!MP3_EVENT.is_empty());
     }
 
     #[test]
