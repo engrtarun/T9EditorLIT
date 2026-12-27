@@ -10,7 +10,7 @@ use crate::export::{
 use crate::ffmpeg::run_streaming;
 use crate::media::MediaInfo;
 use crate::mp3::audio_filter;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Emitter;
@@ -18,9 +18,9 @@ use tauri::Emitter;
 pub const WAV_EVENT: &str = crate::export::EXPORT_EVENT;
 
 fn wav_args(
-    source: &PathBuf,
+    source: &Path,
     segments: &[Segment],
-    output: &PathBuf,
+    output: &Path,
     options: &crate::export::ExportOptions,
 ) -> Vec<String> {
     let mut args = vec![

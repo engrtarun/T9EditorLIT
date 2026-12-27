@@ -143,7 +143,7 @@ fn parse_rate(text: &str) -> Option<f64> {
     let (num, den) = text.split_once('/')?;
     let num: f64 = num.parse().ok()?;
     let den: f64 = den.parse().ok()?;
-    (den > 0.0 && num > 0.0).then(|| num / den)
+    (den > 0.0 && num > 0.0).then_some(num / den)
 }
 
 /// PQ (HDR10) and HLG — the transfers a phone or a modern camera writes.
@@ -397,8 +397,8 @@ fn emit(app: &tauri::AppHandle, pct: f64, stage: &'static str) {
 /// frame without stretching. Literal numbers where possible — an ffmpeg
 /// expression is a quoting hazard and a comma away from being two filters.
 fn video_filter(src: &Source) -> String {
-    let w = src.width.min(PROXY_W).max(2);
-    let h = src.height.min(PROXY_H).max(2);
+    let w = src.width.clamp(2, PROXY_W);
+    let h = src.height.clamp(2, PROXY_H);
     let scale =
         format!("scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1");
     if is_hdr(&src.transfer) {

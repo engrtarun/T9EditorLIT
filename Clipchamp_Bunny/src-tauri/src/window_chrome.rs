@@ -55,7 +55,7 @@ pub fn apply<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     let Ok(hwnd) = window.hwnd() else {
         return;
     };
-    let hwnd = hwnd.0 as *mut c_void;
+    let hwnd = hwnd.0;
 
     // SAFETY: `hwnd` belongs to a live window owned by this app (it is the
     // handle Tauri just returned for `window`), and `set_u32` hands DWM a

@@ -1147,7 +1147,7 @@ async fn start_export(
                         "done",
                         None,
                     ) {
-                        let _ = stats::log_event(
+                        stats::log_event(
                             "warn",
                             "export",
                             &format!("history write failed: {e}"),
