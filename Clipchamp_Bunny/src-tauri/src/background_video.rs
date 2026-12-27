@@ -320,7 +320,7 @@ fn parse_rate(text: &str) -> Option<f64> {
     let (num, den) = text.split_once('/')?;
     let num: f64 = num.parse().ok()?;
     let den: f64 = den.parse().ok()?;
-    (den > 0.0 && num > 0.0).then(|| num / den)
+    (den > 0.0 && num > 0.0).then_some(num / den)
 }
 
 /// PQ (HDR10) and HLG — the two transfers a phone or a modern camera writes.
@@ -462,8 +462,8 @@ fn transcode_video(
     // Literal numbers, computed here: an ffmpeg expression would need quoting
     // rules that differ between shells, and `min(2560,iw)` inside a filter is
     // a comma away from being parsed as two filters.
-    let box_w = media.width.min(MAX_VIDEO_W).max(2);
-    let box_h = media.height.min(MAX_VIDEO_H).max(2);
+    let box_w = media.width.clamp(2, MAX_VIDEO_W);
+    let box_h = media.height.clamp(2, MAX_VIDEO_H);
     let scale = format!(
         "scale={box_w}:{box_h}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1"
     );
@@ -785,7 +785,7 @@ fn import_image(
                     &vf,
                     "-q:v",
                     "3",
-                    &target.to_string_lossy().into_owned(),
+                    &target.to_string_lossy(),
                 ],
             )?;
             if out.success() && target.is_file() {

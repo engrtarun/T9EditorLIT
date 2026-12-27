@@ -571,7 +571,7 @@ mod tests {
         assert!(!spans.is_empty());
         for span in &spans {
             assert!(
-                span.end - span.start <= MAX_SEGMENT_SECS + 1.2,
+                span.end - span.start <= MAX_SEGMENT_SECS + 1.2 + 1e-9,
                 "span too big: {span:?}"
             );
         }

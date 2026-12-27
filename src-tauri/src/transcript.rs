@@ -957,9 +957,14 @@ pub fn purge_projects(conn: &Connection, paths: &[String]) -> Result<PurgeSummar
         let mut del_project = tx
             .prepare("DELETE FROM projects WHERE source_path = ?1")
             .map_err(|e| format!("could not prepare project delete: {e}"))?;
-        let mut del_media = tx
-            .prepare("DELETE FROM media_cache WHERE source_path = ?1")
-            .map_err(|e| format!("could not prepare media cache delete: {e}"))?;
+        let mut del_media = if media_cache_exists(&tx) {
+            Some(
+                tx.prepare("DELETE FROM media_cache WHERE source_path = ?1")
+                    .map_err(|e| format!("could not prepare media cache delete: {e}"))?,
+            )
+        } else {
+            None
+        };
 
         for path in &unique {
             // ?1 twice: SQLite allows repeated indexed markers, rusqlite binds
@@ -984,9 +989,10 @@ pub fn purge_projects(conn: &Connection, paths: &[String]) -> Result<PurgeSummar
             del_project
                 .execute(params![path])
                 .map_err(|e| format!("could not delete a project row: {e}"))?;
-            del_media
-                .execute(params![path])
-                .map_err(|e| format!("could not delete a media cache row: {e}"))?;
+            if let Some(stmt) = del_media.as_mut() {
+                stmt.execute(params![path])
+                    .map_err(|e| format!("could not delete a media cache row: {e}"))?;
+            }
         }
     }
 
@@ -1542,7 +1548,7 @@ mod tests {
         save_project(&conn, "p1", "Video", "/v.mp4", 60.0, 100).unwrap();
         save_transcript(&conn, "/v.mp4", &[line("1", "hi")]).unwrap();
 
-        let summary = purge_projects(&conn, &[key_path.clone()]).unwrap();
+        let summary = purge_projects(&conn, std::slice::from_ref(&key_path)).unwrap();
         assert_eq!(summary.purged, 1);
         assert_eq!(summary.entries.len(), 1);
         assert_eq!(summary.entries[0].path, key_path);

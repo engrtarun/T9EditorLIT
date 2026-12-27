@@ -1317,7 +1317,7 @@ pub async fn browser_show(
         }
         for webview in window.webviews() {
             let wl = webview.label();
-            if !wl.starts_with("tab-") || !keep_labels.iter().any(|k| k == &wl) {
+            if !wl.starts_with("tab-") || !keep_labels.iter().any(|k| k == wl) {
                 continue;
             }
             park_webview(&app, &webview);
