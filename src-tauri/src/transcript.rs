@@ -1542,7 +1542,7 @@ mod tests {
         save_project(&conn, "p1", "Video", "/v.mp4", 60.0, 100).unwrap();
         save_transcript(&conn, "/v.mp4", &[line("1", "hi")]).unwrap();
 
-        let summary = purge_projects(&conn, &[key_path.clone()]).unwrap();
+        let summary = purge_projects(&conn, std::slice::from_ref(&key_path)).unwrap();
         assert_eq!(summary.purged, 1);
         assert_eq!(summary.entries.len(), 1);
         assert_eq!(summary.entries[0].path, key_path);
