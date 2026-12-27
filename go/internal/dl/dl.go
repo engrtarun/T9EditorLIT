@@ -353,6 +353,9 @@ func (m *Manager) recoverPartials() {
 			log:          m.log,
 			maxSegs:      m.segments,
 			minSegBytes:  m.minSegmentBytes,
+			stallLimit:   stallLimit,
+			stallEvery:   stallEvery,
+			idleTimeout:  idleTimeout,
 		}
 		var got int64
 		for _, s := range sc.Segments {
@@ -788,6 +791,9 @@ func (m *Manager) Start(rawURL, referer string) (*Item, error) {
 		log:          m.log,
 		maxSegs:      segments,
 		minSegBytes:  m.minSegmentBytes,
+		stallLimit:   stallLimit,
+		stallEvery:   stallEvery,
+		idleTimeout:  idleTimeout,
 	}
 
 	// One segment when the server cannot range, when the size is unknown, or
@@ -1342,7 +1348,7 @@ func (m *Manager) List() []Item {
 	now := time.Now()
 	out := make([]Item, 0, len(m.items))
 	for _, d := range m.items {
-		if d.status == StatusRunning {
+		if d.isRunning() {
 			d.computeSpeed(now)
 		} else {
 			d.speed.Store(0)
@@ -1425,7 +1431,7 @@ func (m *Manager) Shutdown() {
 	}
 	m.mu.Unlock()
 	for _, d := range downloads {
-		if d.status == StatusRunning {
+		if d.isRunning() {
 			_ = d.pause()
 		}
 	}
@@ -1577,6 +1583,13 @@ type download struct {
 	// Start path used, including a test's smaller thresholds.
 	maxSegs     int
 	minSegBytes int64
+
+	// Snapshot of the package-level network tuning at creation time. Watchdog
+	// goroutines read these copies so tests changing the globals never race
+	// with a live download.
+	stallLimit  time.Duration
+	stallEvery  time.Duration
+	idleTimeout time.Duration
 
 	mu         sync.Mutex
 	status     string
@@ -1843,7 +1856,7 @@ func (d *download) run() {
 	// ignores Range re-reads the prefix, and counting only writes would call
 	// that healthy connection stalled and restart the whole file.
 	go func() {
-		t := time.NewTicker(stallEvery)
+		t := time.NewTicker(d.stallEvery)
 		defer t.Stop()
 		last := d.activity()
 		lastAt := time.Now()
@@ -1858,7 +1871,7 @@ func (d *download) run() {
 					d.clearPhase(phaseWaiting)
 					continue
 				}
-				if !d.isRunning() || time.Since(lastAt) <= stallLimit {
+				if !d.isRunning() || time.Since(lastAt) <= d.stallLimit {
 					continue
 				}
 				// Say it out loud instead of showing "running, 0 MB/s"
@@ -2435,7 +2448,7 @@ func (d *download) fetchRange(ctx context.Context, seg *segment) error {
 				return
 			case <-tick.C:
 				idle := time.Since(time.Unix(0, lastProgress.Load()))
-				if idle > idleTimeout {
+				if idle > d.idleTimeout {
 					d.log.Warn("download segment idle, reconnecting",
 						"id", d.id, "idle", idle.Truncate(time.Second).String())
 					rwcancel()
