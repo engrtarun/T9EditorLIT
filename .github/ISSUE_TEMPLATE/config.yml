@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Mandatory GitHub Issues workflow (AGENTS.md §17)
+  - name: Issue, label, milestone and PR workflow
     url: https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md
-    about: Read the mandatory issue workflow before opening a bug, feature, or task.
+    about: Read the mandatory no-issue-no-work workflow before opening an issue or PR.

@@ -1,81 +1,72 @@
 name: Bug report
-description: Something is broken or behaves differently than expected.
+description: Report something that is broken or behaves unexpectedly.
 title: "[Bug] "
-type: bug
-labels: ["needs-triage"]
+labels:
+  - type/bug
+  - status/needs-triage
 body:
   - type: markdown
     attributes:
       value: |
-        **No issue, no work.** Search existing issues first and keep one bug per issue.
-        Never paste API keys, tokens, `.env` values, or personal data. Redact logs and screenshots.
-
-        See [AGENTS.md §17](https://github.com/engrtarun/T9EditorLIT/blob/main/AGENTS.md) and the
-        [issue workflow](https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md).
+        Thanks for reporting a bug. Please search open and closed issues first, and redact secrets, tokens, cookies, and private data from logs or screenshots.
+        A maintainer will confirm reproduction and assign the GitHub issue type, milestone, priority, and final label facets during triage.
   - type: textarea
     id: summary
     attributes:
-      label: What happened?
-      description: Clear description of the bug and its impact on the user.
+      label: Summary
+      description: What broke, and where did you see it?
+      placeholder: The login page shows an error after submitting valid credentials.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Exact steps so another agent can reproduce it.
+      description: Minimal steps that reliably reproduce the issue.
       placeholder: |
-        1. Open...
-        2. Click...
-        3. See...
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: Expected behavior
-      description: What should have happened instead.
+      description: What should have happened?
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: Actual behavior
-      description: What happened instead, including any error text.
+      description: What happened instead? Include the exact error message if safe to share.
     validations:
       required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area
-      description: Pick the lane that owns this bug. Apply the matching area label after creation.
-      options:
-        - app
-        - daemon
-        - browser
-        - deploy
-        - ci
-        - docs
-        - skills
-    validations:
-      required: true
-  - type: input
-    id: build
-    attributes:
-      label: Installed build / version
-      description: From build.json or the app's About/Update dialog (for example ci-cee74fa, app 0.2.0).
   - type: textarea
-    id: evidence
+    id: environment
     attributes:
-      label: Evidence
-      description: Commands, logs, screenshots, or browser-diag lines. Redact secrets first.
-      render: shell
+      label: Environment and evidence
+      description: URL/environment (production or local), browser/device, commit or deploy ID, and sanitized logs/screenshots.
+      placeholder: Production URL/route, browser and OS, commit or deploy ID, sanitized logs ...
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Definition of done
+      description: Checkable conditions that prove the bug is fixed and covered by a test or verification step.
+      placeholder: |
+        - [ ] ...
+        - [ ] Regression test or verification evidence added.
+    validations:
+      required: true
   - type: checkboxes
-    id: checks
+    id: preflight
     attributes:
-      label: Checklist
+      label: Pre-flight checks
       options:
-        - label: I searched existing open and closed issues and did not find a duplicate.
+        - label: I searched open and closed issues and did not find a duplicate.
           required: true
-        - label: I removed API keys, tokens, and personal data from this report.
+        - label: I removed secrets, tokens, cookies, and personal data from this report.
           required: true

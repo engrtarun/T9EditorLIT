@@ -1,0 +1,282 @@
+[
+  {
+    "name": "type/bug",
+    "color": "d73a4a",
+    "description": "Something is broken"
+  },
+  {
+    "name": "type/feature",
+    "color": "d73a4a",
+    "description": "New behaviour or an improvement"
+  },
+  {
+    "name": "type/chore",
+    "color": "d73a4a",
+    "description": "Maintenance with no user-facing change"
+  },
+  {
+    "name": "type/docs",
+    "color": "d73a4a",
+    "description": "Documentation additions or fixes"
+  },
+  {
+    "name": "type/perf",
+    "color": "d73a4a",
+    "description": "Performance issue or optimization"
+  },
+  {
+    "name": "type/refactor",
+    "color": "d73a4a",
+    "description": "Internal restructuring without behaviour change"
+  },
+  {
+    "name": "type/security",
+    "color": "d73a4a",
+    "description": "Security hardening or vulnerability"
+  },
+  {
+    "name": "type/support",
+    "color": "d73a4a",
+    "description": "Question, setup or account help"
+  },
+  {
+    "name": "area/workflow",
+    "color": "0075ca",
+    "description": "Repository governance: AGENTS.md, issue/PR workflow, skills and templates"
+  },
+  {
+    "name": "area/app",
+    "color": "0075ca",
+    "description": "Core application logic and features"
+  },
+  {
+    "name": "area/ui",
+    "color": "0075ca",
+    "description": "Frontend components, styling and accessibility"
+  },
+  {
+    "name": "area/api",
+    "color": "0075ca",
+    "description": "API routes, services and integrations"
+  },
+  {
+    "name": "area/data",
+    "color": "0075ca",
+    "description": "Models, catalogs, persistence and storage"
+  },
+  {
+    "name": "area/config",
+    "color": "0075ca",
+    "description": "Settings, configuration and environment"
+  },
+  {
+    "name": "area/testing",
+    "color": "0075ca",
+    "description": "Unit, integration and end-to-end tests"
+  },
+  {
+    "name": "area/ci",
+    "color": "0075ca",
+    "description": "CI/CD workflows, automation and deployment"
+  },
+  {
+    "name": "area/docs",
+    "color": "0075ca",
+    "description": "Documentation, guides and examples"
+  },
+  {
+    "name": "area/security",
+    "color": "0075ca",
+    "description": "Auth, permissions and hardening"
+  },
+  {
+    "name": "status/needs-triage",
+    "color": "7057ff",
+    "description": "Awaiting initial triage"
+  },
+  {
+    "name": "status/triaging",
+    "color": "7057ff",
+    "description": "Currently being triaged"
+  },
+  {
+    "name": "status/needs-info",
+    "color": "7057ff",
+    "description": "More information requested from reporter"
+  },
+  {
+    "name": "status/needs-repro",
+    "color": "7057ff",
+    "description": "Reproduction steps not yet confirmed"
+  },
+  {
+    "name": "status/reproduced",
+    "color": "7057ff",
+    "description": "Issue confirmed locally or in production"
+  },
+  {
+    "name": "status/needs-design",
+    "color": "7057ff",
+    "description": "Design decision required before coding"
+  },
+  {
+    "name": "status/in-progress",
+    "color": "7057ff",
+    "description": "Actively being worked on"
+  },
+  {
+    "name": "status/in-review",
+    "color": "7057ff",
+    "description": "Ready for or under review"
+  },
+  {
+    "name": "status/blocked",
+    "color": "7057ff",
+    "description": "Work cannot proceed until dependency clears"
+  },
+  {
+    "name": "status/verified",
+    "color": "7057ff",
+    "description": "Verified on live deployment"
+  },
+  {
+    "name": "status/done",
+    "color": "7057ff",
+    "description": "Implemented and verified"
+  },
+  {
+    "name": "status/regression",
+    "color": "7057ff",
+    "description": "Previously working behaviour broke"
+  },
+  {
+    "name": "status/stale",
+    "color": "7057ff",
+    "description": "No activity for an extended period"
+  },
+  {
+    "name": "status/wontfix",
+    "color": "7057ff",
+    "description": "Will not be worked on"
+  },
+  {
+    "name": "priority/critical",
+    "color": "b60205",
+    "description": "Blocks core functionality or deployment"
+  },
+  {
+    "name": "priority/high",
+    "color": "b60205",
+    "description": "Schedule in the current cycle"
+  },
+  {
+    "name": "priority/medium",
+    "color": "b60205",
+    "description": "Schedule after high priority work"
+  },
+  {
+    "name": "priority/low",
+    "color": "b60205",
+    "description": "Nice to have when time permits"
+  },
+  {
+    "name": "severity:critical",
+    "color": "d93f0b",
+    "description": "Production outage or data loss"
+  },
+  {
+    "name": "severity:high",
+    "color": "d93f0b",
+    "description": "Major functionality or security impact"
+  },
+  {
+    "name": "severity:medium",
+    "color": "d93f0b",
+    "description": "Moderate user-facing impact"
+  },
+  {
+    "name": "severity:low",
+    "color": "d93f0b",
+    "description": "Minor or cosmetic impact"
+  },
+  {
+    "name": "needs:approval",
+    "color": "d876e3",
+    "description": "Requires maintainer approval before merge"
+  },
+  {
+    "name": "needs:compliance",
+    "color": "d876e3",
+    "description": "Must meet issue/PR standards"
+  },
+  {
+    "name": "needs:issue",
+    "color": "d876e3",
+    "description": "Linked issue required"
+  },
+  {
+    "name": "needs:repro",
+    "color": "d876e3",
+    "description": "Minimal reproduction required"
+  },
+  {
+    "name": "needs:title",
+    "color": "d876e3",
+    "description": "Descriptive title required"
+  },
+  {
+    "name": "needs:verification",
+    "color": "d876e3",
+    "description": "Live or E2E verification required"
+  },
+  {
+    "name": "ci/actions",
+    "color": "1d76db",
+    "description": "GitHub Actions workflow automation"
+  },
+  {
+    "name": "ci/tests",
+    "color": "1d76db",
+    "description": "Automated test coverage"
+  },
+  {
+    "name": "ci/lint",
+    "color": "1d76db",
+    "description": "Lint and type checks"
+  },
+  {
+    "name": "ci/deploy",
+    "color": "1d76db",
+    "description": "Deployment pipeline and releases"
+  },
+  {
+    "name": "platform/windows",
+    "color": "5319e7",
+    "description": "Windows runtime or local development"
+  },
+  {
+    "name": "platform/macos",
+    "color": "5319e7",
+    "description": "macOS runtime"
+  },
+  {
+    "name": "platform/linux",
+    "color": "5319e7",
+    "description": "Linux runtime"
+  },
+  {
+    "name": "platform/android",
+    "color": "5319e7",
+    "description": "Android runtime or mobile browsers"
+  },
+  {
+    "name": "platform/ios",
+    "color": "5319e7",
+    "description": "iOS runtime or Safari"
+  },
+  {
+    "name": "platform/web",
+    "color": "5319e7",
+    "description": "Browser-based clients"
+  }
+]
