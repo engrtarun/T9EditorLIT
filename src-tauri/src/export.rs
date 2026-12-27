@@ -211,9 +211,7 @@ impl EncodeTune {
             }
         }
         if crf.is_some() && opts.video_bitrate_kbps.is_some() {
-            warnings.push(
-                "CRF and video bitrate were both set — bitrate wins".to_string(),
-            );
+            warnings.push("CRF and video bitrate were both set — bitrate wins".to_string());
         }
         let two_pass = opts.two_pass && opts.video_bitrate_kbps.is_some();
         if opts.two_pass && opts.video_bitrate_kbps.is_none() {
@@ -222,7 +220,9 @@ impl EncodeTune {
         let fps = match opts.fps {
             Some(f) if f.is_finite() && (1.0..=240.0).contains(&f) => Some(f),
             Some(f) => {
-                warnings.push(format!("frame rate {f} is out of range — keeping the source"));
+                warnings.push(format!(
+                    "frame rate {f} is out of range — keeping the source"
+                ));
                 None
             }
             None => None,
@@ -564,6 +564,11 @@ pub fn snap_pieces_to_frames(pieces: &mut [Piece], fps: f64, source_secs: f64) {
         // timeline is shortened to its last whole frame instead.
         if source_secs > 0.0 && piece.start + frames / fps > source_secs + SNAP_EPS {
             frames = ((source_secs - piece.start) * fps).floor().max(1.0);
+            // The one-frame floor can still overshoot the last frame boundary;
+            // pull the piece back so that frame fits inside the source.
+            if piece.start + frames / fps > source_secs + SNAP_EPS {
+                piece.start = (source_secs - frames / fps).max(0.0);
+            }
         }
         piece.duration_secs = frames / fps;
         piece.end = piece.start + piece.duration_secs;
@@ -793,7 +798,9 @@ pub fn build_plan(
         if ["mp4", "mov", "mkv", "webm"].contains(&lower.as_str()) {
             Some(lower)
         } else {
-            warnings.push(format!("unknown container '{c}' - using the output extension"));
+            warnings.push(format!(
+                "unknown container '{c}' - using the output extension"
+            ));
             None
         }
     });
@@ -881,16 +888,13 @@ pub fn build_plan(
     }
 
     let mut forced_family: Option<&str> = None;
-    match req
-        .options
-        .codec
-        .as_deref()
-        .map(|c| c.to_ascii_lowercase())
-    {
+    match req.options.codec.as_deref().map(|c| c.to_ascii_lowercase()) {
         Some(c) if c == "h264" => forced_family = Some("h264"),
         Some(c) if c == "h265" || c == "hevc" => forced_family = Some("hevc"),
         Some(c) if c == "av1" => forced_family = Some("av1"),
-        Some(other) => warnings.push(format!("unknown codec '{other}' - keeping the source family")),
+        Some(other) => warnings.push(format!(
+            "unknown codec '{other}' - keeping the source family"
+        )),
         None => {}
     }
     if let Some(family) = forced_family {
@@ -978,7 +982,11 @@ pub fn build_plan(
     let (mut audio_copy, audio_warnings) = if canvas.is_some() {
         (false, Vec::new())
     } else {
-        audio_copied(info, Path::new(&req.output), req.options.container.as_deref())
+        audio_copied(
+            info,
+            Path::new(&req.output),
+            req.options.container.as_deref(),
+        )
     };
     warnings.extend(audio_warnings);
     if any_gain && canvas.is_none() {
@@ -2082,7 +2090,10 @@ fn run_piece(
     // Real two-pass ABR, reached only for a single whole encode. Pass 1 is a
     // throwaway analysis into NUL; pass 2 writes the piece using its stats.
     if plan.tune.two_pass && piece.kind == PieceKind::Encode {
-        let passlog = file.with_extension("passlog").to_string_lossy().into_owned();
+        let passlog = file
+            .with_extension("passlog")
+            .to_string_lossy()
+            .into_owned();
         let mut pass1 = args.clone();
         pass1.pop(); // the real output goes to NUL for the analysis pass
         pass1.extend([
@@ -2451,12 +2462,7 @@ fn cut_and_stitch(
         },
     );
 
-    let args = mux_args(
-        &video,
-        audio.as_deref(),
-        output,
-        plan.container.as_deref(),
-    );
+    let args = mux_args(&video, audio.as_deref(), output, plan.container.as_deref());
     let mut last = 0.0f64;
     let out = run_streaming("ffmpeg", &args, Some(Arc::clone(cancel)), |line| {
         if let Some(ProgressLine::OutTime(t)) = parse_progress_line(line) {
