@@ -1,259 +1,179 @@
 ---
 name: github-issues
-description: "Create, search, update, label, milestone, link, and close GitHub issues in engrtarun/T9EditorLIT. Use for every piece of work in this repo (mandatory AGENTS.md §17: no issue, no work), bug reports, feature requests, tasks, triage, duplicate checks, sub-issues, issue status, and evidence-backed closure. Works with OpenCode GitHub MCP tools or PowerShell REST; gh CLI is not installed."
+description: "Create, search, update, label, milestone, link, and close GitHub issues in this repository. Use for every piece of work in this repo (mandatory AGENTS.md rule: no issue, no work), bug reports, feature requests, tasks, triage, duplicate checks, sub-issues, issue status, naming, labels, milestones, and evidence-backed closure. Works with OpenCode GitHub MCP tools, the authenticated gh CLI, or the GitHub REST API."
 ---
 
-# GitHub Issues (T9EditorLIT)
+# GitHub Issues
 
-Manage GitHub issues in `engrtarun/T9EditorLIT` through the OpenCode GitHub MCP
-tools or the GitHub REST API. **This skill is mandatory with `AGENTS.md` §17:
-no issue, no work.** Search first, create or reuse an issue, attach the required
-type/labels/milestone, link the work, and close with evidence.
+Manage GitHub issues in the current repository. **This skill is mandatory with
+the top-level rule in `AGENTS.md`: no issue, no work.** Search first, create or
+reuse an issue, attach the required type, labels, and milestone, link the work
+in the PR description, and close with evidence.
 
 Adapted from the MIT-licensed official GitHub skill
-[`github/awesome-copilot` → `skills/github-issues`](https://github.com/github/awesome-copilot/tree/main/skills/github-issues)
-(commit `d277f399dbe9130f592e58830b1a6c2f99b2802b`). See `ATTRIBUTION.md` and
+[`github/awesome-copilot` -> `skills/github-issues`](https://github.com/github/awesome-copilot/tree/main/skills/github-issues)
+(commit `72b50b3a8e3730d0d4f715cb8202740894414f74`). See `ATTRIBUTION.md` and
 `LICENSE` in this folder. Upstream reference files are vendored in
-`references/`; their examples use `gh api`, which is **not installed on this
-machine** — use the MCP/REST mappings in this file instead.
+`references/`; they use `gh api` examples that map directly to GitHub.
+
+Resolve the repository slug first with:
+
+```bash
+REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+```
 
 ## Mandatory first step (before editing any file)
 
-1. **Search** open and closed issues for an existing thread. Search is
-   occasionally stale, so list repository issues directly too.
-2. **Create or reuse** exactly one issue per outcome using the repo forms in
-   `.github/ISSUE_TEMPLATE/` (bug/feature/task; blank issues disabled).
-3. **Apply required metadata:** issue type (`Bug`, `Feature`, or `Task`), one
-   `area:*` label, one `priority:*` label, and one milestone (currently
-   `v0.2.x hardening`, milestone `#1`). Remove `needs-triage` once triaged.
-4. **Link the work:** commit/PR `Refs #<n>` / `Closes #<n>`; deploy `-Task`
-   includes `Issue #<n>`.
-5. **Close with evidence:** commit/build id, checks/tests, installed-app proof
-   when applicable, and residual risk. Never close with just "done".
+1. **Search** open and closed issues for an existing thread. If search is slow
+   or stale, list repository issues directly as well.
+2. **Create or reuse one issue per outcome** using the repository forms in
+   `.github/ISSUE_TEMPLATE/` (Feature, Bug, Task/Chore; blank issues are
+   disabled in the GitHub UI).
+3. **Apply required metadata:**
+   - GitHub issue type: `Bug`, `Feature`, or `Task`;
+   - orthogonal labels from the policy below (`type/*`, 1-2 `area/*`,
+     optional `status/*`, optional `priority/*` or `severity:*`, minimal
+     context labels; 8 labels maximum);
+   - one milestone (open milestone that matches the shippable outcome).
+4. **Link the work:** branch `type/issue-<n>-<description>`, PR description
+   with `Refs #<n>` or `Closes #<n>`, and the PR must pass `Issue & label gate`.
+5. **Close with evidence:** commit/PR/deployment reference, tests and checks
+   run, browser/live verification when applicable, and residual risk. Never
+   close with only "done".
 
-Full repo contract: `AGENTS.md` §17 and `docs/GITHUB_ISSUES_WORKFLOW.md`.
+Full repository contract: `AGENTS.md` and `docs/GITHUB_ISSUES_WORKFLOW.md`.
 
-## Running on this machine
+## Tooling
 
-- `gh` CLI is **not installed**. Do not plan commands around `gh`.
-- **GitHub MCP** is available in OpenCode under the `github` namespace (call
-  through `execute` → `tools.github.<tool>`).
-- **REST** works from PowerShell using `$env:GITHUB_TOKEN` (never print or
-  paste the token). Base URL:
-  `https://api.github.com/repos/engrtarun/T9EditorLIT`.
+- **`gh` CLI** is the default tool: use `--repo "$REPO"` or run inside the
+  repository checkout.
+- **GitHub MCP** may also be available in OpenCode under the `github`
+  namespace. Either is fine; never print or paste tokens.
+- **REST** works through `gh api` or PowerShell with `$env:GITHUB_TOKEN` if
+  needed.
 
-### MCP tools (OpenCode)
+### MCP tools (when available)
 
-| Tool                                                   | Purpose                                                                            |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `github.search_issues`                                 | Search issues with GitHub query syntax (`repo:engrtarun/T9EditorLIT is:issue ...`) |
-| `github.list_issues`                                   | List/filter repository issues by state, labels, date, etc.                         |
-| `github.issue_read`                                    | Read issue details, comments, sub-issues, labels                                   |
-| `github.issue_write`                                   | Create or update an issue (title, body, type, labels, assignees, milestone)        |
-| `github.add_issue_comment`                             | Comment on an issue or add a reaction                                              |
-| `github.sub_issue_write`                               | Add, remove, or reprioritize sub-issues                                            |
-| `github.update_issue_status`                           | Set issue status when the status feature is available                              |
-| `github.list_issue_types` / `github.list_issue_fields` | Discover enabled issue types and custom fields                                     |
+| Tool                       | Purpose                                                                  |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `github.search_issues`     | Search with GitHub query syntax (`repo:$REPO is:issue ...`)              |
+| `github.list_issues`       | List/filter repository issues by state, labels, date                     |
+| `github.issue_read`        | Read issue details, comments, sub-issues, labels                         |
+| `github.issue_write`       | Create/update an issue (title, body, type, labels, assignees, milestone) |
+| `github.add_issue_comment` | Comment on an issue                                                      |
+| `github.sub_issue_write`   | Add, remove, or reprioritize sub-issues                                  |
+| `github.list_issue_types`  | Discover enabled issue types (`Task`, `Bug`, `Feature`)                  |
 
-### PowerShell REST setup
+### `gh` CLI examples
 
-```powershell
-$h = @{
-  'User-Agent'    = 't9'
-  'Authorization' = "Bearer $env:GITHUB_TOKEN"
-  'Accept'        = 'application/vnd.github+json'
-}
-$repo = 'https://api.github.com/repos/engrtarun/T9EditorLIT'
+```bash
+# 0. Resolve the repository
+REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+# 1. Search open and closed issues first
+gh issue list --repo "$REPO" --state all --search "login"
+gh issue list --repo "$REPO" --state all --limit 50
+
+# 2. Discover labels, milestones, and issue types
+gh api "repos/$REPO/labels" --paginate --jq '.[].name'
+gh api "repos/$REPO/milestones?state=open&per_page=100" --jq '.[] | "#\(.number) \(.title)"'
+gh api "repos/$REPO/issue-types" --jq '.[].name'
+
+# 3. Create a tracked issue (type, labels, milestone, assignee)
+gh issue create --repo "$REPO" \
+  --title "[Feature] Add OAuth login for workspace members" \
+  --body-file path/to/issue-body.md \
+  --type Feature \
+  --label type/feature --label area/api --label area/ui \
+  --label priority/high --label status/in-progress \
+  --milestone "Workspace Authentication" \
+  --assignee "@me"
+
+# 4. Update labels/milestone/type after triage
+gh issue edit 12 --repo "$REPO" \
+  --add-label area/ui --milestone "Workspace Authentication"
+gh api "repos/$REPO/issues/12" -X PATCH -f type=Feature
 ```
 
-Never use `>` to write JSON files (PowerShell writes UTF-16; see
-`docs/AGENT_MISTAKES.md` M-002). Send JSON directly in the request body, or use
-the `write`/`edit` tools for files.
+Use `--body-file` with a UTF-8 file for long bodies (PowerShell here-strings
+can be used, but writing a temp `.md` file avoids shell quoting issues).
 
-## Search before create
+## Naming and body structure
 
-```js
-// OpenCode execute
-const found = await tools.github.search_issues({
-  query: "repo:engrtarun/T9EditorLIT is:issue browser show",
-  per_page: 20,
-});
-const all = await tools.github.list_issues({
-  owner: "engrtarun",
-  repo: "T9EditorLIT",
-  state: "all",
-  per_page: 50,
-});
-return { found, all };
-```
+- **Title:** `[Type] Imperative outcome`, 72 characters or fewer - for example
+  `[Feature] Add OAuth login for workspace members`,
+  `[Bug] Fix login form losing input on retry`,
+  `[Chore] Add contributor workflow templates and GitHub skills`.
+  The bracketed prefix keeps lists scannable; the GitHub issue type remains
+  canonical.
+- **Body:** use the templates in `references/templates.md` and the repo issue
+  forms. Required sections: Summary/Problem, Scope or proposed solution,
+  checkable Acceptance criteria, and Related issues. Add verification evidence
+  once implementation exists.
+- **One issue = one outcome.** Split large work into sub-issues (see
+  `references/sub-issues.md`) and track blocked-by/blocking dependencies
+  honestly. Never combine unrelated fixes.
+- **Never include secrets**, API keys, tokens, `.env` contents, cookies, or
+  personal data. Redact logs and screenshots.
 
-```powershell
-$q = [uri]::EscapeDataString('repo:engrtarun/T9EditorLIT is:issue browser show')
-(Invoke-RestMethod "https://api.github.com/search/issues?q=$q&per_page=20" -Headers $h).items |
-  ForEach-Object { "#$($_.number) [$($_.state)] $($_.title)" }
+## Label and milestone policy
 
-Invoke-RestMethod "$repo/issues?state=all&per_page=50" -Headers $h |
-  ForEach-Object { "#$($_.number) [$($_.state)] $($_.title)" }
-```
+Check live labels before choosing one. Prefer existing labels; creating a new
+label requires documenting in the issue/PR why near-match labels are
+insufficient, its recurring scope, namespace orthogonality, description, and
+namespace-consistent hex color. Never create vague, duplicate, or single-use
+labels; never rename/delete labels without owner approval.
 
-Reuse an open issue. Reopen a closed issue if the problem returned. Do not open
-a duplicate.
+Required orthogonal facets (target 3-6 labels, hard max 8):
 
-## Create an issue
+| Facet              | Rule                                                                | Examples                                                           |
+| ------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| What it is         | Exactly one `type/*` (legacy `bug`/`enhancement` only as fallback)  | `type/feature`, `type/bug`, `type/perf`, `type/chore`, `type/docs` |
+| Where it lives     | 1-2 `area/*`                                                        | `area/api`, `area/ui`, `area/data`, `area/workflow`                |
+| Where it is        | 0-1 `status/*`                                                      | `status/in-progress`, `status/in-review`, `status/verified`        |
+| Urgency / severity | 0-1 combined `priority/*` or `severity:*`                           | `priority/high`, `severity:critical`                               |
+| Extra context      | Only what is needed (`platform/*`, `provider/*`, `ci/*`, `needs:*`) | `ci/actions`, `needs:verification`                                 |
 
-MCP:
+Avoid contradictory pairs (`status/done` + `status/in-progress`,
+`type/bug` + `type/feature`) and mega-labels. Milestones are required on every
+tracked issue and PR; use the milestone number in REST (`milestone: 3`), not
+the title. Generic labels can be seeded with `node scripts/sync-labels.mjs`.
 
-```js
-await tools.github.issue_write({
-  method: "create",
-  owner: "engrtarun",
-  repo: "T9EditorLIT",
-  title: "Add ...",
-  body: "## Objective\n...\n\n## Acceptance criteria\n- [ ] ...",
-  type: "Task",
-  labels: ["area:docs", "priority:medium"],
-  milestone: 1,
-});
-```
+## Linking work, PR gate, and closure
 
-REST:
+- **Branch naming:** use the `conventional-branch` skill:
+  `<type>/issue-<n>-<short-kebab-description>` (for example
+  `feature/issue-12-add-oauth-login`).
+- **Commit messages:** use the `commit-message-storyteller` skill - Conventional
+  Commits subject plus a why-focused body and `Refs #<n>` / `Closes #<n>` footer.
+- **PR description:** put the issue reference in the PR body, not only in the
+  title/commits: `Closes #<n>` for complete work, `Refs #<n>` while in progress.
+  Same-repository links only; cross-repo references do not pass the gate.
+- **Gate:** `.github/workflows/issue-label-gate.yml` runs the required `Issue &
+label gate` check using `.github/scripts/validate-pr-governance.mjs`. It
+  validates:
+  - at least one linked open issue in this repository (not a PR);
+  - an issue type on the linked issue;
+  - a milestone on the linked issue or PR;
+  - exactly one `type/*` label, 1-2 `area/*`, at most one `status/*`, at most
+    one `priority/*`/`severity:*`, and at most 8 labels total.
+    Draft PRs are skipped until marked ready for review.
+- **No direct pushes to `main`.** Use a branch and PR. Do not weaken or bypass
+  the gate or ruleset.
+- **Close only with evidence** (comment or closure note):
+  - what changed and why;
+  - commit / PR / deployment reference;
+  - exact tests/checks run and their results;
+  - browser/API/live verification when applicable;
+  - remaining risk and follow-up issues.
 
-```powershell
-$body = @'
-## Objective
-Add ...
-
-## Acceptance criteria
-- [ ] ...
-'@
-
-$payload = @{
-  title     = 'Add ...'
-  body      = $body
-  type      = 'Task'          # Bug | Feature | Task
-  labels    = @('area:docs', 'priority:medium')
-  milestone = 1               # milestone NUMBER, not title
-} | ConvertTo-Json -Depth 6
-
-Invoke-RestMethod -Method Post -Uri "$repo/issues" -Headers $h `
-  -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($payload))
-```
-
-Rules:
-
-- Use **issue types** (`Bug`, `Feature`, `Task`) for classification; all three
-  are enabled in this repo. Fall back to labels only if a type is unavailable.
-- Apply **one** `area:*` label from: `area:app`, `area:daemon`,
-  `area:browser`, `area:deploy`, `area:ci`, `area:docs`, `area:skills`.
-- Apply **one** `priority:*` label: `priority:high`, `priority:medium`,
-  `priority:low`.
-- Apply **one** milestone: list them first; use the milestone number in REST.
-- Form submissions start with `needs-triage`; remove it after setting type,
-  area, priority, and milestone.
-- Use templates in `.github/ISSUE_TEMPLATE/` (bug, feature, task). Required
-  fields: specific title, problem/objective, scope, acceptance criteria.
-- Never include API keys, tokens, `.env` contents, session files, or personal
-  data. Redact logs and screenshots.
-
-## Update, label, and comment
-
-Fetch the current issue first so you do not overwrite another agent's changes.
-
-```powershell
-$patch = @{
-  labels    = @('area:docs', 'priority:medium')
-  milestone = 1
-} | ConvertTo-Json -Depth 4
-Invoke-RestMethod -Method Patch -Uri "$repo/issues/2" -Headers $h `
-  -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($patch))
-
-$comment = @{ body = 'Verification: npm run lint, npm run check, npm test all pass.' } |
-  ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$repo/issues/2/comments" -Headers $h `
-  -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($comment))
-```
-
-MCP equivalents: `github.issue_write` with `method: 'update'` and
-`github.add_issue_comment`.
-
-When blocked, add the `blocked` label and explain the concrete dependency in a
-comment. Remove `blocked` when the dependency is cleared. Do not use status
-labels (`in-progress`, `done`, `todo`) — use open/closed, issue status, linked
-PR state, and milestone/project views.
-
-## Link work and close with evidence
-
-- Commit/PR in progress: `Refs #<n>`. Complete: `Closes #<n>`.
-- PR closing keywords only auto-close when the PR targets the **default branch
-  (`main`)**. On other branches GitHub ignores them.
-- Deploy work order (`sarkariShip.ps1` / `deploy.ps1`) must include
-  `Issue #<n>` in `-Task`.
-- Before closing, post evidence: what changed, commit/build id, tests/checks
-  run, installed-app verification when the desktop app changed, and remaining
-  risk/follow-ups.
-
-Manual close (when not using a closing keyword):
-
-```powershell
-$close = @{ state = 'closed'; state_reason = 'completed' } | ConvertTo-Json
-Invoke-RestMethod -Method Patch -Uri "$repo/issues/2" -Headers $h `
-  -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($close))
-```
-
-For duplicate/wontfix use `state_reason = 'not_planned'`; add the `duplicate`
-label and link the canonical issue in the close comment.
-
-## Large work: sub-issues and dependencies
-
-- Break large work into sub-issues instead of one giant checklist. GitHub
-  allows up to 100 sub-issues per parent and 8 nested levels.
-- Use `github.sub_issue_write` or REST sub-issue endpoints (the numeric issue
-  `id` is required, not the issue number; see `references/sub-issues.md`).
-- Link related issues in the body/comment (`Related to #123`). Track
-  blocked-by/blocking relationships and keep the `blocked` label honest.
-
-## Milestones and labels (REST)
-
-```powershell
-# List milestones (state=open or all); use .number in issue payloads
-Invoke-RestMethod "$repo/milestones?state=all&per_page=100" -Headers $h |
-  ForEach-Object { "#$($_.number) $($_.title) open=$($_.open_issues) closed=$($_.closed_issues)" }
-
-# List labels
-Invoke-RestMethod "$repo/labels?per_page=100" -Headers $h |
-  ForEach-Object { "$($_.name) #$($_.color) - $($_.description)" }
-```
-
-Create labels/milestones only when the workflow needs a new one; colors are
-six hex digits without `#`, descriptions are max 100 characters. Do not delete
-a label that issues use without explicit approval.
-
-## Common pitfalls
-
-- Skipping search and creating duplicates (also list issues directly if search
-  lags).
-- Starting work before creating the issue, or opening a post-hoc issue to tick
-  a box.
-- Vague issues without acceptance criteria, or one issue containing several
-  unrelated outcomes.
-- Using labels as a status board, or duplicating issue types with
-  `bug`/`enhancement` labels.
-- Closing without commit/build id, test results, or installed-app proof.
-- Pasting secrets/tokens/`.env` into a public issue.
-- Using a milestone title where REST expects the milestone number.
-- Expecting `Closes #N` on a non-default-branch PR to auto-close.
-- Applying a form label that does not exist in the repo (GitHub silently skips
-  it).
+For `not_planned` closures, set `state_reason = 'not_planned'` and link the
+duplicate/canonical issue in a comment.
 
 ## Extended references (vendored from upstream)
 
-These files document GitHub API capabilities in depth. They are from the
-upstream MIT skill and show `gh api` examples; on this machine translate the
-operations to OpenCode GitHub MCP tools or PowerShell REST as shown above.
+These files document GitHub API capabilities in depth and use `gh api`
+examples that work in any repository:
 
 | Capability                         | Reference                    |
 | ---------------------------------- | ---------------------------- |

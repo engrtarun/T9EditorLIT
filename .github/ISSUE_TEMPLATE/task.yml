@@ -1,74 +1,61 @@
 name: Task or chore
-description: Track maintenance, docs, refactors, skills, CI, deploy, or research work.
-title: "[Task] "
-type: task
-labels: ["needs-triage"]
+description: Track maintenance, performance, refactoring, documentation, workflow, or CI work.
+title: "[Chore] "
+labels:
+  - type/chore
+  - status/needs-triage
 body:
   - type: markdown
     attributes:
       value: |
-        **No issue, no work.** Search existing issues first and keep one outcome per issue.
-        Never paste API keys, tokens, `.env` values, or personal data.
-
-        See [AGENTS.md §17](https://github.com/engrtarun/T9EditorLIT/blob/main/AGENTS.md) and the
-        [issue workflow](https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md).
+        Use this form for internal tasks that are not a user-facing feature or bug. For docs-only, performance, security, or refactoring work, leave a note below so triage can set the right `type/*` label, GitHub issue type, milestone, and priority.
   - type: textarea
     id: objective
     attributes:
       label: Objective
-      description: What needs to be accomplished and why?
+      description: What outcome should this task deliver and why does it matter?
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
-      label: Scope and details
-      description: Files, modules, commands, constraints, and what is out of scope.
+      label: Scope
+      description: What is included, what is explicitly out of scope, and which files/surfaces are affected?
+      placeholder: |
+        - In scope: ...
+        - Out of scope: ...
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: Checkable outcomes that prove the task is done.
+      description: List concrete, checkable conditions that prove the task is complete.
       placeholder: |
         - [ ] ...
         - [ ] ...
-        - [ ] ...
-    validations:
-      required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area
-      description: Pick the lane that owns this task. Apply the matching area label after creation.
-      options:
-        - app
-        - daemon
-        - browser
-        - deploy
-        - ci
-        - docs
-        - skills
     validations:
       required: true
   - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies and blockers
-      description: Related issues, sub-issues, or external inputs. Apply the blocked label only when a real blocker exists.
-  - type: textarea
-    id: evidence
+    id: verification
     attributes:
       label: Verification plan
-      description: Commands, checks, or installed-app evidence that will prove completion.
-      render: shell
-  - type: checkboxes
-    id: checks
+      description: Which tests, typecheck, lint, build, or manual/browser checks should be run?
+    validations:
+      required: true
+  - type: textarea
+    id: context
     attributes:
-      label: Checklist
+      label: Dependencies, risks, or related issues
+      description: Link related issues/PRs, note blockers, rollout, or rollback concerns. Do not paste secrets.
+    validations:
+      required: false
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Pre-flight checks
       options:
-        - label: I searched existing open and closed issues and did not find a duplicate.
+        - label: I searched open and closed issues and did not find a duplicate.
           required: true
-        - label: I removed API keys, tokens, and personal data from this work item.
+        - label: This task describes one outcome and includes acceptance criteria.
           required: true

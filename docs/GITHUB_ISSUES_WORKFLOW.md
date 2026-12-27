@@ -1,352 +1,274 @@
-# GitHub Issues workflow — professional practice and pitfalls
+# GitHub Issues workflow — mandatory
 
-> **TL;DR (Hinglish):** Har kaam ka ek GitHub issue hona chahiye — pehle search
-> karo, phir create/reuse karo. Issue type (`Bug` / `Feature` / `Task`), ek area
-> label, ek priority label, aur ek milestone do. Kaam ke commit/deploy me
-> `Refs #N` / `Closes #N` aur deploy `-Task` me `Issue #N` likho. Evidence ke
-> bina issue close mat karo. Secrets kabhi issue me mat paste karo. Rule:
-> [`AGENTS.md` §17](../AGENTS.md).
+> **No issue, no work.** Every change in this repository — feature, bug fix,
+> performance work, docs, chore, CI, skill, template, deploy, research, or
+> one-line emergency fix — must be tracked by a GitHub issue before any file is
+> edited, committed, or pushed. Create or reuse the issue first; an issue opened
+> after the work is a defect.
 
-This document records the mandatory workflow for `engrtarun/T9EditorLIT`, the
-professional practices behind it, and the mistakes it is designed to prevent.
-The workflow is backed by official GitHub documentation (sources at the end)
-and by the repository's own rules.
+This guide is the implementation contract behind the top-level callout in
+[`AGENTS.md`](../AGENTS.md) and the required `Issue & label gate` check. The
+same rules are available to coding agents through the repo-local skills in
+[`.opencode/skill/`](../.opencode/skill/README.md) and to GitHub Copilot via
+[`.github/copilot-instructions.md`](../.github/copilot-instructions.md).
 
----
+This workflow is maintained as a reusable kit in the OpenMySet repository.
+Adopting projects keep a copy in their own repository and can sync updates with
+`scripts/apply-workflow.mjs`.
 
-## 1. Why this exists
+## 1. The workflow
 
-A GitHub issue is the **single source of truth** for a piece of work: what the
-problem is, why it matters, who owns which lane, which release/milestone it
-belongs to, what acceptance criteria prove it is done, and what evidence was
-collected before closing. Commits and chat messages are not a substitute — they
-are hard to search, easy to forget, and do not show what is still open.
+1. **Search first.** Resolve the repository with
+   `REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"`, then search
+   open and closed issues (`repo:$REPO is:issue <topic>`, or
+   `gh issue list --repo "$REPO" --state all --search "<topic>"`). Reuse an
+   existing issue; never open a duplicate. Reopen a closed issue if the problem
+   returned.
+2. **Create or reuse one issue before editing files.** Use the issue forms in
+   [`.github/ISSUE_TEMPLATE/`](../.github/ISSUE_TEMPLATE/) (blank issues are
+   disabled in the GitHub UI). Give it:
+   - a specific title following `[Type] Imperative outcome` (about 72
+     characters or less);
+   - a concrete objective/problem, scope, and checkable acceptance criteria;
+   - a GitHub issue type (`Task`, `Feature`, or `Bug`);
+   - orthogonal facet labels from the policy below;
+   - a milestone.
+3. **Triage before work.** The author may set type/labels/milestone; otherwise
+   the maintainer triaging the issue assigns them and removes
+   `status/needs-triage`. Do not start implementation while the issue lacks a
+   type or milestone.
+4. **Create a conventionally named branch and implement.** Branch:
+   `<type>/issue-<number>-<short-kebab-description>` (see section 2). Keep the
+   diff focused on the linked issue.
+5. **Verify and keep the issue updated.** Link related issues, add verification
+   evidence as scope or results change, and never paste secrets into an issue.
+6. **Open a pull request.** Use the
+   [pull request template](../.github/pull_request_template.md). Put the issue
+   reference in the **PR description**: `Closes #N` when the PR completes the
+   issue, or `Refs #N` while work is in progress. Add matching labels and a
+   milestone (on the issue or the PR).
+7. **Pass the required gate and close only with evidence.** Wait for
+   `Issue & label gate` to pass. Before closing, record what changed, the
+   commit/PR/deployment reference, tests/checks run, browser/live evidence
+   when applicable, and any remaining risk or follow-up issues.
 
-The repository is shared by several agents working in parallel. Without an
-issue, two agents can unknowingly fix the same bug, an unfinished idea can be
-lost in a chat, and a deploy can claim "shipped" with no way to audit what was
-requested. With an issue, every change is searchable, linkable, and auditable
-by the issue number.
+Draft PRs are skipped by the gate until marked ready for review; once ready,
+they must pass like any other PR.
 
-The rule is **mandatory and non-negotiable**:
+## 2. Naming and storytelling
 
-> **No issue, no work.** Do not edit a file, create a commit, or start a deploy
-> work order before a GitHub issue exists for the work. This includes docs,
-> one-line fixes, chores, skills, CI changes, and emergency deploys.
+Clear names and a why-focused narrative are part of the definition of done.
+Load the matching repo-local skill before doing this work.
 
----
+| Artifact       | Convention                                                                                         | Example                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Issue title    | `[Type] Imperative outcome`, ≤72 characters                                                        | `[Feature] Add OAuth login for workspace members`                         |
+| Issue type     | GitHub issue type `Bug`, `Feature`, or `Task` (canonical; `type/*` label mirrors it for filtering) | `Feature` + `type/feature`                                                |
+| Branch         | `<type>/issue-<number>-<kebab-description>`                                                        | `feature/issue-12-add-oauth-login`                                        |
+| Commit subject | Conventional Commits, imperative, ≤72 characters, no period                                        | `feat(auth): add OAuth login for workspace members`                       |
+| Commit body    | Explain the problem, why this change was made, and trade-offs                                      | before/after behavior and user impact                                     |
+| PR description | Summary, linked issue, changes, verification, risk/rollback                                        | [`.github/pull_request_template.md`](../.github/pull_request_template.md) |
 
-## 2. The repository setup (already in place)
+### Repo-local skills
 
-| Piece            | Location                                         | Purpose                                                     |
-| ---------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| Mandatory rule   | `AGENTS.md` top callout + §17                    | The contract every agent must follow                        |
-| Issue forms      | `.github/ISSUE_TEMPLATE/{bug,feature,task}.yml`  | Structured issues with required fields and issue types      |
-| Template chooser | `.github/ISSUE_TEMPLATE/config.yml`              | Disables blank issues and links this guide                  |
-| Issue skill      | `.opencode/skill/github-issues/SKILL.md`         | Agent workflow for MCP / REST issue operations              |
-| Guard test       | `Clipchamp_Bunny/src/lib/agent-workflow.test.ts` | Fails tests if the rule, forms, or skill silently disappear |
-| Deploy protocol  | `docs/AGENT_DEPLOY_PROTOCOL.md` §2 and §8        | Requires `Issue #<n>` in the deploy work order              |
+| Skill                                                                                  | Source                                       | Use for                                                               |
+| -------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| [`github-issues`](../.opencode/skill/github-issues/SKILL.md)                           | Adapted from `github/awesome-copilot` (MIT)  | Issue search, creation, triage, labels, milestones, linking, closure  |
+| [`commit-message-storyteller`](../.opencode/skill/commit-message-storyteller/SKILL.md) | Vendored from `github/awesome-copilot` (MIT) | Turning diffs into narrative Conventional Commits and PR descriptions |
+| [`conventional-branch`](../.opencode/skill/conventional-branch/SKILL.md)               | Vendored from `github/awesome-copilot` (MIT) | Branch naming and validation                                          |
 
-Repository issue types enabled: **`Bug`**, **`Feature`**, **`Task`**.
+### Branch naming
 
-Repository labels used by this workflow:
+Use the `conventional-branch` skill with the repository issue prefix:
 
-| Label             | Color    | When to use                                                                              |
-| ----------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `needs-triage`    | `EDEDED` | Temporary: new issue that still needs type/area/priority/milestone. Remove after triage. |
-| `area:app`        | `4D8DFF` | Desktop UI / frontend (`Clipchamp_Bunny/`)                                               |
-| `area:daemon`     | `00A2A2` | Go `t9cloud` daemon and provider integrations                                            |
-| `area:browser`    | `8250DF` | In-app browser and tool panels                                                           |
-| `area:deploy`     | `D97706` | Deploy pipeline, CI artifacts, installed-app verification                                |
-| `area:ci`         | `6E7781` | GitHub Actions and build/release automation                                              |
-| `area:docs`       | `0075CA` | Documentation and agent rules                                                            |
-| `area:skills`     | `A2EEEF` | Agent skills and the local skill vault                                                   |
-| `priority:high`   | `B60205` | Do next; blocks important work or users                                                  |
-| `priority:medium` | `FBCA04` | Planned work in the normal queue                                                         |
-| `priority:low`    | `0E8A16` | Nice to have; backlog                                                                    |
-| `blocked`         | `D93F0B` | Temporary: real dependency or missing external input; explain it in a comment            |
+- `feature/issue-<n>-<description>` for features and enhancements;
+- `bugfix/issue-<n>-<description>` for bug fixes;
+- `chore/issue-<n>-<description>` for chores, docs, refactors, CI, workflow;
+- `hotfix/` only for urgent production fixes;
+- `release/vX.Y.Z` for release preparation.
 
-Existing GitHub default labels (`bug`, `enhancement`, `documentation`,
-`question`, `good first issue`, `help wanted`, `duplicate`, `invalid`,
-`wontfix`, `accessibility`) remain available, but **do not duplicate the issue
-type** with `bug`/`enhancement` labels. Use the issue type for classification
-and the area/priority labels above for routing.
+Use lowercase kebab-case, no spaces or underscores, and include the linked
+issue number in the description.
 
-Milestones:
+### Commit and PR storytelling
 
-| Milestone               | Description                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `v0.2.x hardening` (#1) | Open hardening, workflow, and reliability work before the next patch release |
+Use the `commit-message-storyteller` skill:
 
-Create the next release milestone when planning a new release. An issue belongs
-to **exactly one** active milestone; do not invent a milestone per issue.
+- Subject: `<type>(<scope>): <imperative summary>`, 72 characters or less.
+- Body: explain **why** — the problem before, the user/contributor impact, and
+  any trade-off. The diff already shows what changed.
+- Footer: `Refs #<n>` while in progress, `Closes #<n>` when complete, plus
+  `BREAKING CHANGE:` when applicable.
+- Split logically separate changes into separate commits/issues instead of one
+  mixed commit.
 
----
+## 3. Label policy
 
-## 3. The mandatory workflow (step by step)
+Check the live labels before choosing one:
+`gh api repos/$REPO/labels --paginate`. Prefer existing labels. Creating a new
+label requires a documented deep reason in the issue/PR: name near-match labels
+that were insufficient, the recurring scope, its orthogonal namespace, and a
+description with a namespace-consistent color. Never create vague, joke,
+duplicate, or single-use labels; never rename or delete labels without owner
+approval.
 
-### Step 1 — Search before you create
+Use **orthogonal facets** on issues and PRs (3–6 labels recommended, hard limit
+8):
 
-Search both open and closed issues so you reuse an existing thread instead of
-opening a duplicate. GitHub search can lag slightly behind new issues, so for a
-fresh duplicate also list the repository issues directly.
+| Facet              | Rule                                                                                                      | Examples                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| What it is         | Exactly one `type/*` (legacy `bug` / `enhancement` accepted only as fallback when no `type/*` is present) | `type/feature`, `type/bug`, `type/perf`, `type/chore`, `type/docs`, `type/refactor` |
+| Where it lives     | 1–2 `area/*` labels                                                                                       | `area/api`, `area/ui`, `area/data`, `area/workflow`                                 |
+| Where it is        | 0–1 `status/*`                                                                                            | `status/in-progress`, `status/in-review`, `status/verified`                         |
+| Urgency / severity | 0–1 combined `priority/*` or `severity:*`                                                                 | `priority/high`, `severity:critical`                                                |
+| Extra context      | Minimal labels from `platform/*`, `provider/*`, `ci/*`, `needs:*`                                         | `ci/actions`, `needs:verification`                                                  |
 
-MCP (inside OpenCode `execute`):
+`area/workflow` covers repository governance: `AGENTS.md`, issue/PR workflow,
+skills, and contributor templates. Avoid combined mega-labels (for example
+`feature-ai-bridge-deepseek`) and contradictory pairs (`status/done` +
+`status/in-progress`, `type/bug` + `type/feature`). Keep total labels at **8 or
+fewer**.
 
-```js
-await tools.github.search_issues({
-  query: "repo:engrtarun/T9EditorLIT is:issue browser show",
-  per_page: 20,
-});
-await tools.github.list_issues({
-  owner: "engrtarun",
-  repo: "T9EditorLIT",
-  state: "all",
-  per_page: 50,
-});
+Example facets:
+
+- API performance: `type/perf`, `area/api`, `priority/high`,
+  `status/in-review`, `needs:verification`.
+- New login flow: `type/feature`, `area/ui`, `area/api`, `priority/high`,
+  `status/in-review`, `needs:verification`.
+
+The reusable generic label catalog lives in
+[`config/labels.json`](../config/labels.json). Apply or update it with:
+
+```bash
+node scripts/sync-labels.mjs --repo "$REPO"
 ```
 
-PowerShell REST (no `gh` CLI needed):
+## 4. Milestones and issue types
 
-```powershell
-$h = @{
-  'User-Agent'    = 't9'
-  'Authorization' = "Bearer $env:GITHUB_TOKEN"
-  'Accept'        = 'application/vnd.github+json'
-}
-$repo = 'https://api.github.com/repos/engrtarun/T9EditorLIT'
+- **Issue type required:** every issue gets one GitHub issue type — `Bug`,
+  `Feature`, or `Task`. Issue forms do not set the type automatically, so
+  triage or the agent creating the issue must assign it.
+- **Milestone required:** every tracked issue and PR belongs to a milestone
+  that names a shippable outcome (for example `Workspace Authentication`).
+  Use an existing open milestone when it matches; create a new one before
+  opening its issues if none fits.
+- A PR may carry the milestone itself, but assigning it to the linked issue is
+  preferred so backlog views stay accurate.
+- GitHub REST expects the milestone **number** (`milestone: 3`), while `gh
+issue create`/`gh pr create` accept `--milestone "<title>"`.
 
-$q = [uri]::EscapeDataString('repo:engrtarun/T9EditorLIT is:issue browser show')
-(Invoke-RestMethod "https://api.github.com/search/issues?q=$q&per_page=20" -Headers $h).items |
-  ForEach-Object { "#$($_.number) [$($_.state)] $($_.title)" }
+## 5. CLI examples
 
-Invoke-RestMethod "$repo/issues?state=all&per_page=50" -Headers $h |
-  ForEach-Object { "#$($_.number) [$($_.state)] $($_.title)" }
+```bash
+# Resolve the current repository
+REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+# Find an existing issue first
+gh issue list --repo "$REPO" --state all --search "login"
+gh api "repos/$REPO/labels" --paginate --jq '.[].name'
+gh api "repos/$REPO/milestones?state=open&per_page=100" --jq '.[] | "#\(.number) \(.title)"'
+gh api "repos/$REPO/issue-types" --jq '.[].name'
+
+# Create a tracked issue with type, orthogonal facets, milestone, and owner
+gh issue create --repo "$REPO" \
+  --title "[Feature] Add OAuth login for workspace members" \
+  --body-file path/to/issue-body.md \
+  --type Feature \
+  --label type/feature --label area/api --label area/ui \
+  --label needs:verification \
+  --milestone "Workspace Authentication" \
+  --assignee "@me"
+
+# Update metadata after triage
+gh issue edit 12 --repo "$REPO" \
+  --add-label area/ui --milestone "Workspace Authentication"
+
+# Open a PR that links the issue and carries valid facets + milestone
+gh pr create --repo "$REPO" \
+  --title "feat(auth): add OAuth login for workspace members" \
+  --body-file path/to/pr-body.md \
+  --label type/feature --label area/api --label area/ui \
+  --milestone "Workspace Authentication"
 ```
 
-- If an open issue already covers the work: **reuse it**. Add a comment with
-  new evidence and update labels/milestone if scope changed.
-- If a closed issue covers it and the problem is back: **reopen it** with new
-  evidence instead of creating a second thread.
-- Do not comment on a pull request as a substitute for an issue.
+Long bodies should be written to a UTF-8 markdown file and passed with
+`--body-file`.
 
-### Step 2 — Create or reuse one issue
+## 6. The `Issue & label gate` check
 
-Use the matching issue form in the GitHub UI. For agents creating through the
-API/MCP, use the same structure as the form (title, body, type, labels,
-milestone). Required metadata:
+Defined in [`.github/workflows/issue-label-gate.yml`](../.github/workflows/issue-label-gate.yml)
+and [`.github/scripts/validate-pr-governance.mjs`](../.github/scripts/validate-pr-governance.mjs).
+It runs on PR open, edit, reopen, sync, label/unlabel, and ready-for-review.
 
-1. **Type:** `Bug`, `Feature`, or `Task`.
-2. **Area label:** exactly one of `area:app`, `area:daemon`, `area:browser`,
-   `area:deploy`, `area:ci`, `area:docs`, `area:skills`.
-3. **Priority label:** exactly one of `priority:high`, `priority:medium`,
-   `priority:low`.
-4. **Milestone:** `v0.2.x hardening` (or the active release milestone).
-5. **Acceptance criteria:** checkable outcomes in the body.
-6. **Assignee:** optional; needed when a person/agent explicitly owns it.
+It fails when:
 
-MCP write example (OpenCode `execute`):
+- the PR description has no same-repository issue reference
+  (`Closes/Fixes/Resolves/Refs #N`) — cross-repo links do not count;
+- none of the references resolves to an **open issue** (not a pull request);
+- the linked issue has no GitHub issue type (`Bug`, `Feature`, or `Task`);
+- neither the linked issue nor the PR has a milestone;
+- the type facet is missing or duplicated, or legacy `bug`/`enhancement` labels
+  are duplicated;
+- the PR has zero or more than two `area/*` labels;
+- the PR has more than one `status/*` label;
+- the PR has more than one `priority/*` / `severity:*` label;
+- the PR has more than 8 labels total.
 
-```js
-await tools.github.issue_write({
-  method: "create",
-  owner: "engrtarun",
-  repo: "T9EditorLIT",
-  title: "Add ...",
-  body: "## Objective\n...\n\n## Acceptance criteria\n- [ ] ...",
-  type: "Task",
-  labels: ["area:docs", "priority:medium"],
-  milestone: 1,
-});
+Draft PRs are skipped until marked ready for review. The validator checks out
+the trusted base commit, uses read-only permissions, and never prints secrets.
+Unit tests for the validator live in
+[`tests/issue-workflow/pr-governance.test.mjs`](../tests/issue-workflow/pr-governance.test.mjs).
+
+### Branch protection / ruleset
+
+Protect the default branch with an active ruleset named **Protect main: issue &
+label gate**:
+
+- required status check `Issue & label gate` (from GitHub Actions, integration
+  ID `15368`);
+- `non_fast_forward` (no force-pushes);
+- `deletion` (the branch cannot be deleted).
+
+From a project that has the synced kit scripts, create or update the ruleset
+with:
+
+```bash
+node scripts/setup-ruleset.mjs --repo "$REPO"
 ```
 
-PowerShell REST example (works when MCP is unavailable; never print the token):
+Pass `--admin-bypass` only when a legacy automation genuinely needs direct
+pushes to the default branch. Maintainers, contributors, and coding agents must
+never use direct pushes, credential bypass, draft-PR tricks, or edits to the
+gate workflow to avoid the issue/label/milestone workflow. All code, docs,
+skills, templates, and CI changes go through a branch and PR. Any workflow that
+writes to the default branch must use a PR or a documented mechanism that does
+not weaken this gate.
 
-```powershell
-$body = @'
-## Objective
-Add ...
+## 7. Adopting and updating the kit
 
-## Acceptance criteria
-- [ ] ...
-- [ ] ...
-'@
+From a clone of the OpenMySet kit repository:
 
-$payload = @{
-  title     = 'Add ...'
-  body      = $body
-  type      = 'Task'
-  labels    = @('area:docs', 'priority:medium')
-  milestone = 1
-} | ConvertTo-Json -Depth 6
+```bash
+# Copy the kit into a target project (created files are skipped unless --force)
+node scripts/apply-workflow.mjs --target ../my-project --repo owner/my-project
 
-Invoke-RestMethod -Method Post -Uri "$repo/issues" -Headers $h `
-  -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($payload))
+# After the project installs its own scripts, sync labels and (post-merge) ruleset
+node scripts/sync-labels.mjs --repo owner/my-project
+node scripts/setup-ruleset.mjs --repo owner/my-project
 ```
 
-Notes:
+`AGENTS.md` and `.github/copilot-instructions.md` are updated inside their
+`issue-first-workflow` markers, so project-specific instructions outside the
+markers are preserved. Re-run `apply-workflow.mjs --force` after pulling
+OpenMySet updates to keep downstream copies current.
 
-- The REST `type` field accepts `Bug`, `Feature`, or `Task`.
-- `milestone` is the **milestone number**, not its title.
-- Issue form `labels` only apply if the label already exists; if a label is
-  missing, create it first or add it after creation.
-- Never use `>` shell redirection to write JSON in this repository (it writes
-  UTF-16 in PowerShell — see `docs/AGENT_MISTAKES.md` M-002). Use the API body
-  directly or the write/edit tools.
+## 8. Sources
 
-### Step 3 — Work with the issue linked
-
-- Commit messages: `Refs #<n>` while in progress, `Closes #<n>` when complete.
-- Branch/PR: link the issue in the PR body with a closing keyword, and target
-  the **default branch (`main`)** for auto-close. Closing keywords are ignored
-  on PRs targeting other branches.
-- Deploy: put `Issue #<n>` in the `-Task` value of `sarkariShip.ps1` /
-  `deploy.ps1`, for example:
-  `-Task "Issue #2 - add mandatory GitHub Issues rule and skill"`.
-  A work order without an issue reference is invalid.
-- Large work: create sub-issues (GitHub supports up to 100 sub-issues per
-  parent and up to 8 nested levels) instead of one giant checklist. Related
-  issues can be linked in the body/comment; dependants can be tracked with
-  sub-issue priority/dependencies and the `blocked` label.
-- Update the issue when scope or evidence changes. Comment with build ids,
-  command results, screenshots, or links — never secrets.
-- If blocked, add `blocked` and explain the exact dependency. Remove the label
-  once unblocked. Do not leave a blocked issue pretending to be active.
-
-### Step 4 — Verify and close with evidence
-
-Before closing, post a final comment (or include in the closing commit/PR body):
-
-```text
-## Done
-- Commit/build: <sha> / ci-<sha>
-- What changed: ...
-- Checks: npm run lint, npm run check, npm test (results)
-- Installed-app evidence (if app changed): build id, build.json mode, doctor result
-- Residual risk / follow-ups: none, or link to issue #...
-```
-
-Then close by:
-
-- `Closes #<n>` in a commit merged to `main` or in a PR body targeting `main`; or
-- manual close through MCP/REST with `state: "closed"` and
-  `state_reason: "completed"`.
-
-Use `state_reason: "not_planned"` for wontfix or duplicate. For duplicate, add
-the `duplicate` label and link the canonical issue in the close comment.
-**Never close with evidence missing** — "done" alone is not evidence.
-
----
-
-## 4. Professional practices we follow
-
-These come from official GitHub documentation and general issue-tracking
-practice (source links in §6):
-
-1. **One issue = one outcome.** Keep issues small and vertical so they can be
-   completed and verified independently. Use sub-issues for large epics.
-2. **Use native issue types first.** Issue types (`Bug`, `Feature`, `Task`) are
-   the canonical classification in GitHub and show in lists, filters, and
-   projects. Labels are for routing (area, priority), not duplicate type names.
-3. **Separate the dimensions.** Type = what kind of work; labels = area and
-   priority; milestone = which delivery/release; state = open/closed or issue
-   status (`Backlog`, `Todo`, `In progress`, `In review`, `Done`,
-   `Not planned`, `Duplicate`) when available. Do not encode status as labels.
-4. **Make issues actionable.** Bugs need reproduction steps, expected vs
-   actual, environment/build id, and evidence. Features/tasks need a problem
-   statement, scope, and acceptance criteria.
-5. **Templates and forms create good habits.** Required fields, default issue
-   types, and blank-issue disabling prevent vague one-line tickets from
-   entering the tracker. Keep the forms in sync with the workflow.
-6. **Search/reuse/reopen before creating.** Duplicate issues split evidence
-   and hide the real status. If a closed issue comes back, reopen it.
-7. **Link work to the issue.** Commit/PR references (`Refs`, `Closes`) and
-   deploy work orders make the issue auditable. Linked PRs can move issue
-   status automatically; merging a closing PR into the default branch closes
-   the issue.
-8. **Triage quickly.** New form submissions start as `needs-triage`. Add type,
-   area, priority, milestone, then remove `needs-triage`. Triage duplicate,
-   invalid, and not-planned items with a link/reason.
-9. **Keep evidence honest.** Post what was actually run and what is installed.
-   Do not close a shipping issue before the installed app is verified; use
-   build ids and `deploy.ps1 -Doctor` as the proof.
-10. **Protect secrets.** Issues are public. Redact API keys, tokens, `.env`
-    content, session files, and personal data from bodies, comments, logs, and
-    screenshots.
-
-### Recommended triage cadence
-
-- **New issue:** verify form structure, search for duplicate, set type, one
-  area label, one priority label, one milestone, assign owner if needed, remove
-  `needs-triage`.
-- **In flight:** comments carry meaningful updates (blockers, decisions,
-  evidence). Add `blocked` only with a concrete reason.
-- **Review/verify:** linked PR/commit; tests and installed-app evidence for app
-  changes.
-- **Done:** close with evidence. **Duplicate:** close as not planned with the
-  canonical issue linked. **Stale/wontfix:** close as not planned with reason,
-  do not silently delete.
-
----
-
-## 5. Pitfalls to avoid
-
-| Pitfall                                                 | Why it hurts                                                           | What to do instead                                                             |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Starting work with no issue                             | Nothing is searchable/auditable; deploy cannot verify intent           | Search and create/reuse the issue **before** editing files                     |
-| Opening an issue after shipping just to tick a box      | Hides the real decision trail and violates "no issue, no work"         | Open it first; update it as you work                                           |
-| Duplicate issues                                        | Splits comments/evidence and two agents repeat work                    | Search open + closed issues; list issues directly if search lags; reuse/reopen |
-| Vague titles / one-line bodies                          | No acceptance criteria, impossible to know when done                   | Use the forms; specific title, scope, and checkable criteria                   |
-| Using labels as status board                            | `in-progress`/`done`/`todo` labels go stale and duplicate native state | Use open/closed, issue status, linked PR, milestone/project                    |
-| Applying both `bug`/`enhancement` labels and issue type | Redundant classification, confusing filters                            | Use issue type; labels only for area/priority/triage/blocker                   |
-| Giant multi-outcome issue                               | Nobody knows what remains; status is meaningless                       | One outcome per issue; use sub-issues for breakdown                            |
-| Closing without evidence                                | "Done" hides failed checks or unverified builds                        | Post commit/build id + checks + installed-app proof before close               |
-| Ignoring blockers                                       | Issue looks active while nobody can work on it                         | Add `blocked` and explain dependency; remove when cleared                      |
-| Pasting secrets into issues                             | Public repo leaks credentials                                          | Redact logs/screenshots; never paste `.env`, tokens, keys, session data        |
-| `Closes #N` on a PR to a non-default branch             | GitHub ignores the closing keyword; issue stays open                   | Target `main` or close with evidence manually                                  |
-| Missing `type`/area/priority/milestone                  | Issue is invisible in filters and release tracking                     | Set all four before removing `needs-triage`                                    |
-| Milestone title used in REST                            | REST expects the milestone number                                      | List milestones and use `.number`                                              |
-| Form label missing in repo                              | GitHub silently skips adding the label                                 | Create labels first (already seeded here)                                      |
-| Editing issue body blindly                              | Overwrites another agent's/source's fields                             | Fetch current issue first; send only changed fields                            |
-| Trusting search alone for duplicates                    | Search index can be briefly stale                                      | Also list repo issues directly before creating                                 |
-
----
-
-## 6. Research sources (official GitHub Docs)
-
-Checked on 2026-12-23:
-
-- [Quickstart for GitHub Issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/quickstart) —
-  issues track plan/work, support labels, issue types, milestones, assignees,
-  and projects; sub-issues break down work.
-- [About issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issues) —
-  issues track ideas/bugs/tasks; sub-issues add hierarchy; creation is
-  available from UI, API, and REST/GraphQL.
-- [Managing issue types](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-types) —
-  default types are `task`, `bug`, and `feature`; types show on lists and
-  support filtering/projects.
-- [Adding sub-issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues) —
-  up to 100 sub-issues per parent and 8 nesting levels; parent progress is
-  visible in projects.
-- [About issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) —
-  statuses include Backlog, Todo, In progress, In review, Done, Not planned,
-  Duplicate; linking a PR can move status automatically.
-- [Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) —
-  closing keywords (`close`, `closes`, `fix`, `fixes`, `resolve`, ...) link and
-  auto-close only when the PR targets the default branch; keywords also work
-  in commit messages.
-- [Managing labels](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels) —
-  labels classify issues/PRs/discussions and are repository-scoped.
-- [About milestones](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones) —
-  milestones group issues/PRs into deliverables and show completion progress.
-- [Best practices for Projects](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/best-practices-for-projects) —
-  communicate across issues, break large issues into smaller ones, and use
-  metadata intentionally.
-- [Configuring issue templates](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository) —
-  repository issue templates/forms standardize incoming issues.
-- [Syntax for issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms) —
-  YAML forms support required fields, default labels, assignees, projects, and
-  `type`; forms live in `.github/ISSUE_TEMPLATE/`.
-
-Skill source: [`github/awesome-copilot` — `skills/github-issues`](https://github.com/github/awesome-copilot/tree/main/skills/github-issues) (MIT, commit `d277f399dbe9130f592e58830b1a6c2f99b2802b`), adapted for this repository's OpenCode MCP + PowerShell REST workflow (no `gh` CLI on this machine).
+- [GitHub Docs — Linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+- [GitHub Docs — About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+- [GitHub Docs — Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+- [GitHub Docs — Managing labels](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels)
+- [GitHub Docs — About milestones](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones)
+- [Conventional Commits](https://www.conventionalcommits.org/)
+- [Conventional Branch](https://conventionalbranch.org)
+- [`github/awesome-copilot` skills](https://github.com/github/awesome-copilot/tree/main/skills) (MIT; vendored skills listed above)

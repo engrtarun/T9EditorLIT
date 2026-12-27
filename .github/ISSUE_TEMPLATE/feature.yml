@@ -1,45 +1,46 @@
 name: Feature request
-description: Propose new functionality or a meaningful improvement.
+description: Propose a new capability or user-facing improvement.
 title: "[Feature] "
-type: feature
-labels: ["needs-triage"]
+labels:
+  - type/feature
+  - status/needs-triage
 body:
   - type: markdown
     attributes:
       value: |
-        **No issue, no work.** Search existing issues first and keep one outcome per issue.
-        Never paste API keys, tokens, `.env` values, or personal data.
-
-        See [AGENTS.md §17](https://github.com/engrtarun/T9EditorLIT/blob/main/AGENTS.md) and the
-        [issue workflow](https://github.com/engrtarun/T9EditorLIT/blob/main/docs/GITHUB_ISSUES_WORKFLOW.md).
+        Thanks for proposing a feature. Please search open and closed issues first, and keep the scope to one clear outcome.
+        A maintainer will assign the GitHub issue type, milestone, priority, and final label facets during triage.
   - type: textarea
     id: summary
     attributes:
       label: Summary
-      description: One or two sentences describing the feature.
+      description: What should be built, in one or two clear sentences?
+      placeholder: Add OAuth login for workspace members.
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
-      label: Problem or motivation
-      description: What user problem does this solve, and why is it worth doing now?
+      label: Problem / motivation
+      description: What user or contributor problem does this solve? What happens today?
     validations:
       required: true
   - type: textarea
-    id: solution
+    id: scope
     attributes:
-      label: Proposed solution
-      description: How should it work from the user's point of view?
+      label: Proposed solution and scope
+      description: Outline the expected behavior, affected surfaces, and anything explicitly out of scope.
+      placeholder: |
+        - In scope: ...
+        - Out of scope: ...
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: Checkable outcomes that prove the feature is done.
+      description: List concrete, checkable conditions that prove this is complete.
       placeholder: |
-        - [ ] ...
         - [ ] ...
         - [ ] ...
     validations:
@@ -47,34 +48,32 @@ body:
   - type: dropdown
     id: area
     attributes:
-      label: Area
-      description: Pick the lane that owns this feature. Apply the matching area label after creation.
+      label: Primary area
+      description: Helps with triage; a maintainer applies the final area/* labels.
       options:
-        - app
-        - daemon
-        - browser
-        - deploy
-        - ci
-        - docs
-        - skills
+        - Application / core logic
+        - UI / accessibility
+        - API / services
+        - Data / storage
+        - Admin / settings
+        - Tooling / tests
+        - CI / deploy / workflow
+        - Other / unsure
     validations:
       required: true
   - type: textarea
-    id: alternatives
+    id: context
     attributes:
-      label: Alternatives considered
-      description: Other approaches and why this one is better.
-  - type: textarea
-    id: risks
-    attributes:
-      label: Risks and notes
-      description: Platform constraints (8 GB RAM, no local Rust compile, no Python), evidence, or related issues.
+      label: Additional context
+      description: Mockups, related issues, links, or constraints. Do not paste secrets, tokens, or private data.
+    validations:
+      required: false
   - type: checkboxes
-    id: checks
+    id: preflight
     attributes:
-      label: Checklist
+      label: Pre-flight checks
       options:
-        - label: I searched existing open and closed issues and did not find a duplicate.
+        - label: I searched open and closed issues and did not find a duplicate.
           required: true
-        - label: I removed API keys, tokens, and personal data from this request.
+        - label: This issue describes one outcome and includes acceptance criteria.
           required: true
