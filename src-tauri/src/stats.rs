@@ -843,7 +843,11 @@ pub fn ingest_api_calls(db_path: &Path, calls_path: &str) -> Result<i64, String>
         {
             inserted += 1;
             // roll up the daily bucket
-            let day = if row.at.len() >= 10 { &row.at[..10] } else { "" };
+            let day = if row.at.len() >= 10 {
+                &row.at[..10]
+            } else {
+                ""
+            };
             let _ = tx.execute(
                 "INSERT INTO api_usage_daily (day, service, calls, tokens_in, tokens_out, audio_secs, errors)
                  VALUES (?1,?2,1,?3,?4,?5,?6)
@@ -917,9 +921,7 @@ fn parse_rfc3339(s: &str) -> i64 {
         return 0;
     }
     let b = s.as_bytes();
-    let parse2 = |i: usize| -> i64 {
-        ((b[i] as i64) - 48) * 10 + ((b[i + 1] as i64) - 48)
-    };
+    let parse2 = |i: usize| -> i64 { ((b[i] as i64) - 48) * 10 + ((b[i + 1] as i64) - 48) };
     let y: i64 = (b[0] as i64 - 48) * 1000
         + (b[1] as i64 - 48) * 100
         + (b[2] as i64 - 48) * 10
@@ -988,7 +990,11 @@ fn map_api_call_row(r: &rusqlite::Row) -> rusqlite::Result<ApiCallRow> {
     })
 }
 
-pub fn query_api_calls(db_path: &Path, service: &str, limit: i64) -> Result<Vec<ApiCallRow>, String> {
+pub fn query_api_calls(
+    db_path: &Path,
+    service: &str,
+    limit: i64,
+) -> Result<Vec<ApiCallRow>, String> {
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     let sql = if service.is_empty() {
         "SELECT id, ts, service, op, model, key_id, status, latency_ms, tokens_in, tokens_out, audio_secs, err
@@ -1016,17 +1022,25 @@ pub fn query_api_calls(db_path: &Path, service: &str, limit: i64) -> Result<Vec<
 pub fn query_usage_daily(db_path: &Path, days: i64) -> Result<Vec<UsageDayRow>, String> {
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     let mut stmt = conn
-        .prepare("SELECT day, service, calls, tokens_in, tokens_out, audio_secs, errors
-                  FROM api_usage_daily ORDER BY day DESC LIMIT ?1")
+        .prepare(
+            "SELECT day, service, calls, tokens_in, tokens_out, audio_secs, errors
+                  FROM api_usage_daily ORDER BY day DESC LIMIT ?1",
+        )
         .map_err(|e| e.to_string())?;
     // days * 3 services approx; cap generously
     let cap = if days <= 0 { 90 } else { days * 4 };
     let rows = stmt
-        .query_map(params![cap], |r| Ok(UsageDayRow {
-            day: r.get(0)?, service: r.get(1)?, calls: r.get(2)?,
-            tokens_in: r.get(3)?, tokens_out: r.get(4)?, audio_secs: r.get(5)?,
-            errors: r.get(6)?,
-        }))
+        .query_map(params![cap], |r| {
+            Ok(UsageDayRow {
+                day: r.get(0)?,
+                service: r.get(1)?,
+                calls: r.get(2)?,
+                tokens_in: r.get(3)?,
+                tokens_out: r.get(4)?,
+                audio_secs: r.get(5)?,
+                errors: r.get(6)?,
+            })
+        })
         .map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for r in rows.flatten() {
