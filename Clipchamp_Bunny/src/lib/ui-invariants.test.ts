@@ -190,6 +190,28 @@ test('the deploy stamps release notes for the build it installs', () => {
   assert.match(deploy, /stale notes NOT stamped/, 'and refused, never shipped as new');
 });
 
+// M-009: dialog semantics belong on the panel, not the clickable backdrop.
+test('Shortcuts and Settings put dialog semantics on the panel and trap focus', () => {
+  for (const file of ['ShortcutsHelp.svelte', 'SettingsPanel.svelte']) {
+    const src = read(`./components/${file}`);
+    assert.doesNotMatch(
+      src,
+      /role="dialog"[^>]*onclick=/,
+      `${file}: dialog role must not sit on the clickable backdrop`
+    );
+    assert.match(src, /role="presentation"/, `${file}: backdrop is presentational`);
+    assert.match(src, /onkeydown=\{onBackdropKey\}/, `${file}: backdrop has its keyboard handler`);
+    assert.match(
+      src,
+      /bind:this=\{panel\}[\s\S]{0,300}role="dialog"[\s\S]{0,300}tabindex="-1"/,
+      `${file}: focusable modal panel owns the dialog role`
+    );
+    assert.match(src, /onPanelKey/, `${file}: panel handles Tab`);
+    assert.match(src, /panel\.focus\(\)/, `${file}: focus moves into the dialog on open`);
+    assert.match(src, /tabTarget\(/, `${file}: Tab wraps inside the dialog`);
+  }
+});
+
 test("What's New prefers the notes the deploy stamped for this build", () => {
   const modal = read('./components/WhatsNewModal.svelte');
   assert.match(modal, /facts\.notesBuildId === runningId/, 'only this build\u2019s stamp is used');
