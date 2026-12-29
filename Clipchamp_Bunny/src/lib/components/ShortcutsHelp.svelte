@@ -5,9 +5,53 @@
   import { project } from '../stores/project.svelte';
   import { mode } from '../stores/mode.svelte';
   import { keys, KEY_LABELS, type KeyAction } from '../stores/keys.svelte';
+  import { tabTarget } from '../focus-trap';
 
   let tab = $state<'list' | 'custom'>('list');
   let capturing = $state<KeyAction | null>(null);
+  let panel = $state<HTMLDivElement | null>(null);
+
+  function focusables(): HTMLElement[] {
+    if (!panel) return [];
+    return Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function onPanelKey(e: KeyboardEvent): void {
+    if (capturing || e.key !== 'Tab') return;
+    const list = focusables();
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement as HTMLElement | null;
+    const onPanel = !!active && active === panel;
+    const target = tabTarget({
+      shift: e.shiftKey,
+      atFirst: active === first || (onPanel && !e.shiftKey),
+      atLast: active === last || (onPanel && e.shiftKey),
+      inside: !!active && !!panel?.contains(active)
+    });
+    if (target === 'native') return;
+    e.preventDefault();
+    (target === 'first' ? first : last).focus();
+  }
+
+  function onBackdropKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && e.target === e.currentTarget) {
+      layout.helpOpen = false;
+      e.stopPropagation();
+    }
+  }
+
+  $effect(() => {
+    if (!layout.helpOpen || !panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    panel.focus();
+    return () => previous?.focus?.();
+  });
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -41,16 +85,22 @@
 {#if layout.helpOpen}
   <div
     class="fixed inset-0 z-[400] grid place-items-center bg-black/70 p-6"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Keyboard shortcuts"
+    role="presentation"
+    tabindex="-1"
     onclick={(e) => {
       // Backdrop click closes, matching every other dialog in the app.
       if (e.target === e.currentTarget) layout.helpOpen = false;
     }}
+    onkeydown={onBackdropKey}
   >
     <div
-      class="max-h-full w-full max-w-4xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl"
+      bind:this={panel}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Keyboard shortcuts"
+      tabindex="-1"
+      onkeydown={onPanelKey}
+      class="max-h-full w-full max-w-4xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl outline-none"
     >
       <div class="mb-4 flex items-center gap-3">
         <span

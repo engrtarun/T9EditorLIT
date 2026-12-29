@@ -285,6 +285,37 @@ bridge…`, `shim prunes the inline YouTube player response…`).
   (relaunch) any user session a test took down.
 - **Status:** WORKAROUND IN PLACE (separate profile for all CDP tests)
 
+### M-009 - Dialog semantics sat on the clickable backdrop instead of the panel
+
+- **Date:** 2026-12-29
+- **Agent:** opencode/deepseek-v4.1-flash-free
+- **Area:** `Clipchamp_Bunny/src/lib/components/ShortcutsHelp.svelte`,
+  `Clipchamp_Bunny/src/lib/components/SettingsPanel.svelte`
+- **Symptom:** `npm run check` reported 4 Svelte a11y warnings: two each in
+  `Shortcuts and Settings` (`a11y_interactive_supports_focus` and
+  `a11y_click_events_have_key_events`).
+- **Root cause:** both modals put `role="dialog"` / `aria-modal="true"` on the
+  full-screen backdrop `<div>` together with the backdrop `onclick`. Svelte
+  treats that role as interactive, so the non-focusable click target needed a
+  focusable element and a keyboard handler; the actual modal panel had no dialog
+  role and no focus target.
+- **How it was found:** `npm run check` pointed at
+  `ShortcutsHelp.svelte:42` and `SettingsPanel.svelte:239`; existing UsageDialog
+  and WhatsNewModal showed the house pattern (presentation scrim, focusable
+  panel with role dialog, `tabTarget` focus trap).
+- **Fix:** moved `role="dialog"`, `aria-modal="true"` and the accessible label
+  to the focusable panel (`tabindex="-1"`), made the backdrop `role="presentation"`
+  with `tabindex="-1"` and a backdrop keyboard handler, focused the panel on
+  open, restored prior focus on close, and reused `tabTarget` for the Tab trap.
+  Commit: (this commit).
+- **Prevention rule:** put dialog semantics on the focusable modal content, not
+  on a clickable backdrop; backdrop click handlers need a presentational role,
+  focusable tabindex and matching keyboard handler; never silence these warnings
+  with `svelte-ignore`.
+- **Guard test:** `Shortcuts and Settings put dialog semantics on the panel and trap focus`
+  in `ui-invariants.test.ts`.
+- **Status:** FIXED
+
 ---
 
 ## Open items

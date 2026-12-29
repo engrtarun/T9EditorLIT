@@ -39,6 +39,7 @@
   } from '../stores/appearance.svelte';
   import { i18n, UI_LANGS, type UiLang } from '../stores/i18n.svelte';
   import { TIME_FORMATS, formatTimecode, type TimeFormat } from '../utils';
+  import { tabTarget } from '../focus-trap';
   import LexiconCard from './dashboard/LexiconCard.svelte';
 
   /** The option rows of the appearance tab, in the order they are offered. */
@@ -95,6 +96,7 @@
   let cleaning = $state(false);
   /** The installed build's id — shown in About when there is one. */
   let buildId = $state('');
+  let panel = $state<HTMLDivElement | null>(null);
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -102,6 +104,48 @@
       e.stopPropagation();
     }
   }
+
+  function focusables(): HTMLElement[] {
+    if (!panel) return [];
+    return Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function onPanelKey(e: KeyboardEvent): void {
+    if (e.key !== 'Tab') return;
+    const list = focusables();
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement as HTMLElement | null;
+    const onPanel = !!active && active === panel;
+    const target = tabTarget({
+      shift: e.shiftKey,
+      atFirst: active === first || (onPanel && !e.shiftKey),
+      atLast: active === last || (onPanel && e.shiftKey),
+      inside: !!active && !!panel?.contains(active)
+    });
+    if (target === 'native') return;
+    e.preventDefault();
+    (target === 'first' ? first : last).focus();
+  }
+
+  function onBackdropKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && e.target === e.currentTarget) {
+      layout.settingsOpen = false;
+      e.stopPropagation();
+    }
+  }
+
+  $effect(() => {
+    if (!layout.settingsOpen || !panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    panel.focus();
+    return () => previous?.focus?.();
+  });
 
   /* -------------------------------------------------------------- general */
 
@@ -238,18 +282,24 @@
 {#if layout.settingsOpen}
   <div
     class="fixed inset-0 z-[410] grid place-items-center bg-black/70 p-6"
-    role="dialog"
-    aria-modal="true"
-    aria-label={i18n.t('set.title')}
+    role="presentation"
+    tabindex="-1"
     onclick={(e) => {
       // Same contract as CommandPalette / UsageDialog / What's New: the dark
       // area is a close target. Without it the scrim did nothing and the only
       // ways out were the header ✕ or Esc.
       if (e.target === e.currentTarget) layout.settingsOpen = false;
     }}
+    onkeydown={onBackdropKey}
   >
     <div
-      class="t9-panel-in max-h-full w-full max-w-xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl"
+      bind:this={panel}
+      class="t9-panel-in max-h-full w-full max-w-xl overflow-auto rounded-2xl border border-nc-line-2 bg-nc-panel p-6 shadow-2xl outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label={i18n.t('set.title')}
+      tabindex="-1"
+      onkeydown={onPanelKey}
     >
       <!-- header -->
       <div class="mb-4 flex items-center gap-3">
